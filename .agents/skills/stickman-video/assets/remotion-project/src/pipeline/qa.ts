@@ -5,6 +5,7 @@ import { readTtsManifest } from "../lib/cache";
 import { resolveAnchorWordSec, slugifyTitle, splitWords, stripAudioTags } from "../lib/text-utils";
 import { ScenesFileSchema, type VideoProps } from "../types/scene";
 import { measureLoudnessLufs } from "./loudnorm";
+import { deriveShortTitle, findLatestOutputVideos, resolveWorkspaceOutputRoot } from "./output-manager";
 import { probeAudioDetails } from "./tts";
 import { runWatchQa } from "./watch-qa";
 
@@ -333,19 +334,26 @@ export function runQaChecks(options: {
   });
 
   // 4. Rendered MP4 checks if file provided or found
+  const workspaceOut = resolveWorkspaceOutputRoot(options.projectRoot);
+  const shortTitle = deriveShortTitle(scenesFile.meta.title, scenesFile.meta.short_title);
   const finalDir = join(options.projectRoot, "output", "final");
   mkdirSync(finalDir, { recursive: true });
   let candidateMp4 = options.videoPath;
   if (!candidateMp4) {
-    const slug = slugifyTitle(scenesFile.meta.title);
-    const allMp4s = readdirSync(finalDir)
-      .filter((f) => f.endsWith(".mp4"))
-      .sort((a, b) => statSync(join(finalDir, b)).mtimeMs - statSync(join(finalDir, a)).mtimeMs);
-    const slugMp4s = allMp4s.filter((f) => f.startsWith(`${slug}_`));
-    const pool = slugMp4s.length > 0 ? slugMp4s : allMp4s;
-    const finalMp4s = pool.filter((f) => !f.includes("_preview"));
-    const picked = finalMp4s[0] ?? pool[0];
-    if (picked) candidateMp4 = join(finalDir, picked);
+    const structured = findLatestOutputVideos(workspaceOut, shortTitle);
+    if (structured.length > 0) {
+      candidateMp4 = structured[0];
+    } else {
+      const slug = slugifyTitle(scenesFile.meta.title);
+      const allMp4s = readdirSync(finalDir)
+        .filter((f) => f.endsWith(".mp4"))
+        .sort((a, b) => statSync(join(finalDir, b)).mtimeMs - statSync(join(finalDir, a)).mtimeMs);
+      const slugMp4s = allMp4s.filter((f) => f.startsWith(`${slug}_`));
+      const pool = slugMp4s.length > 0 ? slugMp4s : allMp4s;
+      const finalMp4s = pool.filter((f) => !f.includes("_preview"));
+      const picked = finalMp4s[0] ?? pool[0];
+      if (picked) candidateMp4 = join(finalDir, picked);
+    }
   }
 
   if (candidateMp4 && existsSync(candidateMp4)) {

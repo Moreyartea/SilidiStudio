@@ -508,6 +508,7 @@ export type ThumbnailConfig = z.infer<typeof ThumbnailConfigSchema>;
 
 export const MetaSchema = z.object({
   title: z.string().min(1),
+  short_title: z.string().min(1).optional(),
   language: LanguageSchema,
   aspect_ratio: AspectRatioSchema.default("16:9"),
   target_duration_sec: z.number().positive().default(75),

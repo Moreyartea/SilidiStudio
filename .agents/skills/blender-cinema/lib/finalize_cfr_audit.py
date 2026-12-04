@@ -5,7 +5,14 @@ import json
 import os
 import re
 import subprocess
+import sys
+from pathlib import Path
 from PIL import Image, ImageDraw
+
+_LIB_DIR = str(Path(__file__).resolve().parent)
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+from output_manager import publish_versioned_video
 
 
 def measure_loudness(path, target_i=-14.0, target_tp=-1.5, target_lra=11.0):
@@ -31,6 +38,10 @@ def finalize_and_audit(
     target_tp=-1.5,
     target_lra=11.0,
     sheet_name="final_episode_contact_sheet_1080p.jpg",
+    short_title=None,
+    output_root=None,
+    max_keep=2,
+    move_on_publish=False,
 ):
     os.makedirs(audit_dir, exist_ok=True)
     tmp_mp4 = mp4_path.replace(".mp4", "_cfr_ln.mp4")
@@ -119,6 +130,17 @@ def finalize_and_audit(
     sheet_path = os.path.join(audit_dir, sheet_name)
     canvas.save(sheet_path, quality=92)
     print("CONTACT_SHEET_SAVED:", sheet_path)
+
+    if short_title:
+        pub = publish_versioned_video(
+            src_mp4=mp4_path,
+            short_title=short_title,
+            output_root=output_root,
+            max_keep=max_keep,
+            move=move_on_publish,
+        )
+        report["published_video"] = pub
+
     return report, sheet_path
 
 
@@ -128,9 +150,20 @@ def main():
     parser.add_argument("--audit-dir", required=True, help="Directory for extracted audit frames and contact sheet.")
     parser.add_argument("--timestamps", default="", help="Optional comma-separated seconds for 12-frame contact sheet.")
     parser.add_argument("--lufs", type=float, default=-14.0, help="Target integrated loudness (LUFS).")
+    parser.add_argument("--short-title", default="", help="Optional short title to publish into output/<Title>/<Title> - Versi N.mp4.")
+    parser.add_argument("--output-root", default="", help="Optional override for output root directory.")
+    parser.add_argument("--max-keep", type=int, default=2, help="Max versions to retain per title (default: 2).")
     args = parser.parse_args()
     ts_list = [float(x.strip()) for x in args.timestamps.split(",") if x.strip()] if args.timestamps else None
-    finalize_and_audit(args.input, args.audit_dir, timestamps=ts_list, target_i=args.lufs)
+    finalize_and_audit(
+        args.input,
+        args.audit_dir,
+        timestamps=ts_list,
+        target_i=args.lufs,
+        short_title=args.short_title or None,
+        output_root=args.output_root or None,
+        max_keep=args.max_keep,
+    )
 
 
 if __name__ == "__main__":

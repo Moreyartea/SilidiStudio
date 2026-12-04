@@ -4,6 +4,13 @@ import { join, relative, resolve } from "node:path";
 import { slugifyTitle } from "../lib/text-utils";
 import { ScenesFileSchema, type VideoProps } from "../types/scene";
 import { runBuildProps } from "./build-props";
+import {
+  allocateNextVersionPath,
+  DEFAULT_MAX_KEEP_VERSIONS,
+  deriveShortTitle,
+  pruneOldVideoVersions,
+  resolveWorkspaceOutputRoot,
+} from "./output-manager";
 
 function runRemotionCmd(projectRoot: string, remotionArgs: string[]) {
   const remotionCli = join(projectRoot, "node_modules", "@remotion", "cli", "remotion-cli.js");
@@ -167,6 +174,8 @@ export function runRenderCli(options: {
   mode: "preview" | "final" | "thumbnail";
   aspectOverride?: "16:9" | "9:16" | "both";
   thumbOut?: string;
+  shortTitleOverride?: string;
+  maxKeepVersions?: number;
 }): string[] {
   const scenesRaw = JSON.parse(readFileSync(options.scenesPath, "utf8"));
   const scenesFile = ScenesFileSchema.parse(scenesRaw);
@@ -176,7 +185,13 @@ export function runRenderCli(options: {
       ? runBuildProps({ projectRoot: options.projectRoot, scenesPath: options.scenesPath })
       : (JSON.parse(readFileSync(propsPath, "utf8")) as VideoProps);
 
-  const finalDir = join(options.projectRoot, "output", "final");
+  const workspaceOutputRoot = resolveWorkspaceOutputRoot(options.projectRoot);
+  const shortTitle = deriveShortTitle(
+    scenesFile.meta.title,
+    options.shortTitleOverride ?? scenesFile.meta.short_title,
+  );
+  const maxKeep = options.maxKeepVersions ?? DEFAULT_MAX_KEEP_VERSIONS;
+  const finalDir = join(workspaceOutputRoot, shortTitle);
   mkdirSync(finalDir, { recursive: true });
 
   const slug = slugifyTitle(scenesFile.meta.title);
@@ -224,8 +239,20 @@ export function runRenderCli(options: {
   const concurrency = process.env.REMOTION_CONCURRENCY || (hasThreeD ? "1" : "2");
 
   const outputs: string[] = [];
+  const multipleFinalTargets = options.mode === "final" && targets.length > 1;
   for (const target of targets) {
-    const outFile = join(finalDir, `${slug}_${target.tag}_${stamp}.mp4`);
+    const suffix = multipleFinalTargets ? `(${target.tag})` : undefined;
+    const alloc =
+      options.mode === "final"
+        ? allocateNextVersionPath({ outputRoot: workspaceOutputRoot, shortTitle, suffix })
+        : null;
+    const previewDir = join(workspaceOutputRoot, "_preview", shortTitle);
+    if (options.mode === "preview") {
+      mkdirSync(previewDir, { recursive: true });
+    }
+    const outFile = alloc
+      ? alloc.mp4Path
+      : join(previewDir, `${shortTitle} - Preview_${target.tag}_${stamp}.mp4`);
     const renderArgs = [
       "render",
       bundleDir,
@@ -243,7 +270,7 @@ export function runRenderCli(options: {
     runRemotionCmd(options.projectRoot, renderArgs);
     outputs.push(outFile);
 
-    if (options.mode === "final") {
+    if (options.mode === "final" && alloc) {
       const thumbExt =
         target.id === "StickmanVideoPortrait" && videoProps.thumbnail
           ? videoProps.thumbnail.outputFormat === "png"
@@ -269,6 +296,8 @@ export function runRenderCli(options: {
         JSON.stringify(
           {
             title: scenesFile.meta.title,
+            shortTitle: alloc.shortTitle,
+            version: alloc.version,
             language: scenesFile.meta.language,
             aspect: target.tag,
             durationSec: Number((videoProps.totalFrames / videoProps.fps).toFixed(2)),
@@ -281,6 +310,18 @@ export function runRenderCli(options: {
           2,
         ),
         "utf8",
+      );
+
+      // Rolling retention: automatically delete oldest versions after new render succeeds
+      const pruned = pruneOldVideoVersions({
+        titleDir: alloc.titleDir,
+        shortTitle: alloc.shortTitle,
+        newestMp4Path: outFile,
+        maxKeep,
+        suffix,
+      });
+      console.log(
+        `[render] Saved "${alloc.shortTitle} - Versi ${alloc.version}.mp4" (kept=${pruned.kept.length}, deleted=${pruned.deleted.length})`,
       );
     }
   }
@@ -299,6 +340,8 @@ if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || proc
   const scenesIdx = args.indexOf("--scenes");
   const aspectIdx = args.indexOf("--aspect");
   const thumbOutIdx = args.indexOf("--thumb-out");
+  const titleIdx = args.indexOf("--title");
+  const maxKeepIdx = args.indexOf("--max-keep");
   const scenesPath =
     scenesIdx >= 0 && args[scenesIdx + 1]
       ? resolve(args[scenesIdx + 1])
@@ -307,7 +350,18 @@ if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || proc
   const aspectOverride =
     aspectRaw === "16:9" || aspectRaw === "9:16" || aspectRaw === "both" ? aspectRaw : undefined;
   const thumbOut = thumbOutIdx >= 0 && args[thumbOutIdx + 1] ? resolve(args[thumbOutIdx + 1]) : undefined;
+  const shortTitleOverride = titleIdx >= 0 && args[titleIdx + 1] ? args[titleIdx + 1] : undefined;
+  const maxKeepRaw = maxKeepIdx >= 0 && args[maxKeepIdx + 1] ? Number.parseInt(args[maxKeepIdx + 1], 10) : NaN;
+  const maxKeepVersions = Number.isFinite(maxKeepRaw) && maxKeepRaw >= 1 ? maxKeepRaw : DEFAULT_MAX_KEEP_VERSIONS;
 
-  const files = runRenderCli({ projectRoot, scenesPath, mode, aspectOverride, thumbOut });
+  const files = runRenderCli({
+    projectRoot,
+    scenesPath,
+    mode,
+    aspectOverride,
+    thumbOut,
+    shortTitleOverride,
+    maxKeepVersions,
+  });
   console.log("[render] Completed:", files.join(", "));
 }

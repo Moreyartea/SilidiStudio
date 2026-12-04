@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { findLatestOutputVideos, resolveWorkspaceOutputRoot } from "./output-manager";
 
 interface LoudnormStats {
   input_i?: string;
@@ -90,18 +91,24 @@ if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || proc
   if (fileIdx >= 0 && args[fileIdx + 1]) {
     normalizeVideoLoudness(resolve(args[fileIdx + 1]));
   } else {
-    const finalDir = join(projectRoot, "output", "final");
-    mkdirSync(finalDir, { recursive: true });
-    const mp4s = readdirSync(finalDir)
-      .filter((f) => f.endsWith(".mp4") && !f.includes("_preview"))
-      .map((f) => join(finalDir, f));
-    if (mp4s.length === 0) {
-      console.error(`[loudnorm] No final MP4 files found in ${finalDir}`);
-      process.exit(1);
-    }
-    for (const file of mp4s) {
-      if (existsSync(file)) {
-        normalizeVideoLoudness(file);
+    const workspaceOut = resolveWorkspaceOutputRoot(projectRoot);
+    const structuredMp4s = findLatestOutputVideos(workspaceOut);
+    if (structuredMp4s.length > 0) {
+      normalizeVideoLoudness(structuredMp4s[0]);
+    } else {
+      const finalDir = join(projectRoot, "output", "final");
+      mkdirSync(finalDir, { recursive: true });
+      const mp4s = readdirSync(finalDir)
+        .filter((f) => f.endsWith(".mp4") && !f.includes("_preview"))
+        .map((f) => join(finalDir, f));
+      if (mp4s.length === 0) {
+        console.error(`[loudnorm] No final MP4 files found in ${workspaceOut} or ${finalDir}`);
+        process.exit(1);
+      }
+      for (const file of mp4s) {
+        if (existsSync(file)) {
+          normalizeVideoLoudness(file);
+        }
       }
     }
   }

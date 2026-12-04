@@ -218,8 +218,8 @@ Memverifikasi checklist otomatis di [qa-checklist.md](./references/qa-checklist.
 ### Fase 9: Output & Pelaporan
 
 Laporkan kepada user:
-- Path file MP4 final (16:9 dan/atau 9:16) di `assets/remotion-project/output/final/`
-- Path thumbnail PNG (`*_thumb.png`) dan metadata JSON (`*_meta.json`)
+- Path file MP4 final terstruktur di `output/<Judul Pendek>/<Judul Pendek> - Versi <N>.mp4` (otomatis menyimpan maksimal **2 versi terbaru** per judul — saat Versi 3 sukses dirender, Versi 1 otomatis terhapus via `src/pipeline/output-manager.ts`; gunakan `meta.short_title` atau `--title "<Judul Pendek>"` untuk nama pendek)
+- Path thumbnail (`*_thumb.png`/`jpg`) dan metadata JSON (`*_meta.json`) di folder judul yang sama
 - Penyedia TTS aktif (`gemini`, `edge-tts`, atau `mock`), durasi total, bahasa, status QA, serta statistik cache hit vs. karakter baru.
 
 ---

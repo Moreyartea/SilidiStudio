@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useMemo } from "react";
 import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, Effect } from "postprocessing";
 import * as THREE from "three";
@@ -53,7 +53,7 @@ export const PostEffects3D: React.FC<PostEffects3DProps> = ({
 }) => {
   const radialEffect = useMemo(() => new RadialBlurEffectImpl(0), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     radialEffect.setStrength(Math.max(0, Math.min(1.5, radialBlurStrength)));
   }, [radialBlurStrength, radialEffect]);
 

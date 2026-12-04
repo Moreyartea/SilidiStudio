@@ -177,18 +177,21 @@ def standardize_audio_ffmpeg(input_path: str | Path, output_wav_path: str | Path
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = out_path.with_suffix(".tmp.wav")
 
-    # Trim leading and trailing silence without cutting mid-sentence pauses, then add warm vocal presence & normalize loudness.
+    # Gentle edge-only silence trim (-56dB) + 15ms/35ms micro-fades (zero mid-word chop or hard-cut clicks), warm EQ & -14 LUFS loudnorm.
     full_filter = (
-        "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB:stop_periods=-1:stop_duration=2.2:stop_threshold=-40dB,"
+        "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-56dB,"
+        "afade=t=in:st=0:d=0.015,"
         "areverse,"
-        "silenceremove=start_periods=1:start_duration=0.06:start_threshold=-40dB,"
+        "silenceremove=start_periods=1:start_duration=0.04:start_threshold=-56dB,"
+        "afade=t=in:st=0:d=0.035,"
         "areverse,"
         "highpass=f=80,"
         "equalizer=f=220:width_type=o:width=1.2:g=2.2,"
         "equalizer=f=3100:width_type=o:width=1.3:g=2.0,"
-        "loudnorm=I=-14:TP=-1.0:LRA=11"
+        "loudnorm=I=-14:TP=-1.0:LRA=11,"
+        "apad=pad_dur=0.06"
     )
-    fallback_filter = "loudnorm=I=-14:TP=-1.0:LRA=11"
+    fallback_filter = "afade=t=in:st=0:d=0.015,areverse,afade=t=in:st=0:d=0.035,areverse,loudnorm=I=-14:TP=-1.0:LRA=11,apad=pad_dur=0.06"
 
     def run_ffmpeg(af_filter: str) -> None:
         cmd = [

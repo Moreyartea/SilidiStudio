@@ -486,6 +486,8 @@ export const SceneInputSchema = z.object({
   backgroundCues: z.array(BackgroundCueSchema).optional(),
   layoutStyle: z.enum(["classic", "cinematic_full", "three_d"]).default("classic"),
   cinematicScene: z.string().optional(),
+  shotVideoPath: z.string().optional(),
+  shotClips: z.array(z.object({ publicPath: z.string(), durationInFrames: z.number().int().positive() })).optional(),
 });
 export type SceneInput = z.infer<typeof SceneInputSchema>;
 
@@ -521,7 +523,7 @@ export const MetaSchema = z.object({
   caption_variant: z.enum(["box", "clean_outline"]).optional(),
   emphasis_words: z.array(z.string()).optional(),
   scene_pad_sec: z.number().min(0).max(2.0).optional(),
-  engine_mode: z.enum(["scene_blocks", "continuous_3d"]).default("scene_blocks"),
+  engine_mode: z.enum(["scene_blocks", "continuous_3d", "blender_shots"]).default("scene_blocks"),
   episode_stage: z.string().optional(),
   audio_tempo: z.number().min(0.75).max(1.5).optional(),
   bgm: BgmConfigSchema.optional(),
@@ -608,6 +610,8 @@ export type BuiltScene = {
   backgroundCues?: BackgroundCue[];
   layoutStyle?: "classic" | "cinematic_full" | "three_d";
   cinematicScene?: string;
+  shotVideoPath?: string;
+  shotClips?: { publicPath: string; durationInFrames: number }[];
   hideHud?: boolean;
   particles3d?: Particle3DEmitter[];
   glbProps?: GlbProp[];
@@ -624,7 +628,7 @@ export type VideoProps = {
   captionStyle: "karaoke" | "sentence" | "none";
   captionVariant?: "box" | "clean_outline";
   emphasisWords?: string[];
-  engineMode?: "scene_blocks" | "continuous_3d";
+  engineMode?: "scene_blocks" | "continuous_3d" | "blender_shots";
   episodeStage?: string;
   bgm?: {
     publicPath: string;

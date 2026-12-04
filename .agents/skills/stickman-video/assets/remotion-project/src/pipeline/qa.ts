@@ -55,6 +55,82 @@ function probeVideoStream(filePath: string): {
   };
 }
 
+function countMidSpeechZeroDrops(wavAbsPath: string): number {
+  const buf = readFileSync(wavAbsPath);
+  const dataOffset = buf.indexOf("data");
+  if (dataOffset < 0 || dataOffset + 8 >= buf.length) return 0;
+  const pcmStart = dataOffset + 8;
+  const sampleCount = Math.floor((buf.length - pcmStart) / 2);
+  if (sampleCount <= 0) return 0;
+
+  const winSamples = Math.round(44100 * 0.02); // 20ms windows
+  const rmss: number[] = [];
+  for (let i = 0; i + winSamples <= sampleCount; i += winSamples) {
+    let sumSq = 0;
+    for (let j = 0; j < winSamples; j++) {
+      const sample = buf.readInt16LE(pcmStart + (i + j) * 2) / 32768;
+      sumSq += sample * sample;
+    }
+    rmss.push(Math.sqrt(sumSq / winSamples));
+  }
+  const firstActive = rmss.findIndex((r) => r > 0.01);
+  let lastActive = -1;
+  for (let i = rmss.length - 1; i >= 0; i--) {
+    if (rmss[i] > 0.01) {
+      lastActive = i;
+      break;
+    }
+  }
+  if (firstActive < 0 || lastActive <= firstActive) return 0;
+
+  // Count mid-speech dead-zero holes >= 80ms (4 consecutive windows < 0.0008)
+  let zeroRun = 0;
+  let drops = 0;
+  for (let i = firstActive; i <= lastActive; i++) {
+    if (rmss[i] < 0.0008) {
+      zeroRun++;
+    } else {
+      if (zeroRun >= 4) drops++;
+      zeroRun = 0;
+    }
+  }
+  return drops;
+}
+
+function probeVideoPtsStability(filePath: string, expectedFps: number): {
+  frameCount: number;
+  badIntervals: number;
+} {
+  const raw = execFileSync(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "v:0",
+      "-show_entries",
+      "frame=pts_time",
+      "-of",
+      "csv=p=0",
+      filePath,
+    ],
+    { encoding: "utf8" },
+  );
+  const pts = raw
+    .split(/\r?\n/)
+    .map((line) => Number.parseFloat(line.trim()))
+    .filter((v) => Number.isFinite(v));
+  const targetDelta = 1 / Math.max(1, expectedFps);
+  let badIntervals = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dt = pts[i] - pts[i - 1];
+    if (dt <= 0 || Math.abs(dt - targetDelta) > 0.0025) {
+      badIntervals++;
+    }
+  }
+  return { frameCount: pts.length, badIntervals };
+}
+
 export function runQaChecks(options: {
   projectRoot: string;
   scenesPath: string;
@@ -72,9 +148,11 @@ export function runQaChecks(options: {
   }
   const videoProps = JSON.parse(readFileSync(propsPath, "utf8")) as VideoProps;
 
-  // 1. Every scene has valid non-empty 44.1kHz mono WAV audio file + consistent provider
+  // 1. Every scene has valid non-empty 44.1kHz mono WAV audio file + zero choppy cuts + consistent provider
   let missingAudio = 0;
   let invalidFormat = 0;
+  let choppyScenes = 0;
+  let totalZeroDrops = 0;
   for (const scene of videoProps.scenes) {
     if (!scene.audioPublicPath) {
       missingAudio++;
@@ -88,6 +166,10 @@ export function runQaChecks(options: {
     const audioInfo = probeAudioDetails(audioAbs, 0);
     if (audioInfo.durationSec <= 0 || audioInfo.sampleRate !== 44100 || audioInfo.channels !== 1) {
       invalidFormat++;
+    } else {
+      const drops = countMidSpeechZeroDrops(audioAbs);
+      totalZeroDrops += drops;
+      if (drops >= 7) choppyScenes++;
     }
   }
   checks.push({
@@ -97,6 +179,14 @@ export function runQaChecks(options: {
       missingAudio === 0 && invalidFormat === 0
         ? `${videoProps.scenes.length} scene valid (44.1kHz mono WAV)`
         : `${missingAudio} missing, ${invalidFormat} format bukan 44.1kHz mono`,
+  });
+  checks.push({
+    name: "Kejernihan Audio Scene",
+    passed: choppyScenes === 0,
+    detail:
+      choppyScenes === 0
+        ? `Utuh tanpa jeda patah (${totalZeroDrops} drop >=80ms lintas scene)`
+        : `${choppyScenes} scene terdeteksi patah (${totalZeroDrops} drop >=80ms di tengah kalimat)`,
   });
 
   const manifest = readTtsManifest(join(options.projectRoot, "output"));
@@ -273,6 +363,16 @@ export function runQaChecks(options: {
       name: "Resolusi & FPS MP4",
       passed: (validFinalRes || validPreviewRes) && stream.fps === scenesFile.meta.fps,
       detail: `${stream.width}x${stream.height} @ ${stream.fps}fps${isPreviewMp4 ? " (preview)" : ""}`,
+    });
+
+    const ptsCheck = probeVideoPtsStability(candidateMp4, scenesFile.meta.fps);
+    checks.push({
+      name: "PTS Frame Stability",
+      passed: ptsCheck.badIntervals === 0,
+      detail:
+        ptsCheck.badIntervals === 0
+          ? `${ptsCheck.frameCount} frame monoton bersih @ ${scenesFile.meta.fps}fps`
+          : `${ptsCheck.badIntervals} interval frame jitter / terbalik dari ${ptsCheck.frameCount} frame`,
     });
 
     const sizeMb = statSync(candidateMp4).size / (1024 * 1024);

@@ -6,7 +6,10 @@ description: >-
   3D (Stickman3D) di atas core audio/alignment/SFX/loudnorm/QA engine stickman-video.
 ---
 
-# Si Lidi 3D (`lidi-3d` v4 — Full 360° World & 2.5D/3D Filmmaking Skill)
+# Si Lidi 3D (`lidi-3d` v5 — Full 360° World & Blender Cinema 2.5D/3D Filmmaking)
+
+> [!IMPORTANT]
+> **Rekomendasi Utama Kualitas Sinematik (\$0):** Untuk kualitas studio setara *Referensi.mp4* (PBR Poly Haven CC0, Geometry Nodes kerikil 3D, *Principled Volume* asap/kabut, *AgX* + *EEVEE 5.3* multi-shot, *Infinite High-Speed Treadmill*), gunakan skill permanen **[blender-cinema](../blender-cinema/SKILL.md)** (`engine_mode: "blender_shots"` + `shotClips` di Remotion)!
 
 Skill ini memberi **kebebasan penyutradaraan penuh** untuk membangun video Shorts/Explainer sinematik berkualitas tinggi di atas *core audio & QA engine* (`tts.ps1`, `align.ps1`, `build-scenes.ps1`, `loudnorm.ps1`, `watch-qa.ps1`, `qa.ps1`).
 

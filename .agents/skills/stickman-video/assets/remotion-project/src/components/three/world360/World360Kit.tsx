@@ -20,14 +20,15 @@ function hash1d(n: number): number {
 /**
  * Full 360-degree equirectangular sky dome + glowing sun disc (exempt from fog).
  */
-export const SkyDome360: React.FC<{ sunPos?: [number, number, number] }> = ({
+export const SkyDome360: React.FC<{ sunPos?: [number, number, number]; radius?: number }> = ({
   sunPos = [18, 22, -48],
+  radius = 260,
 }) => {
   const skyTex = useMemo(() => getSky360Texture(), []);
   return (
     <group>
       <mesh position={[0, 4, 0]} scale={[-1, 1, 1]}>
-        <sphereGeometry args={[260, 48, 28]} />
+        <sphereGeometry args={[radius, 48, 28]} />
         <meshBasicMaterial
           map={skyTex ?? undefined}
           color={skyTex ? "#ffffff" : "#3b82f6"}

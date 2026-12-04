@@ -36,7 +36,7 @@ function findCandidateVideo(finalDir: string, explicitPath?: string): string {
 function detectBlackSegments(videoPath: string): string[] {
   const res = spawnSync(
     "ffmpeg",
-    ["-hide_banner", "-i", videoPath, "-vf", "blackdetect=d=0.15:pix_th=0.10", "-f", "null", "-"],
+    ["-hide_banner", "-i", videoPath, "-vf", "blackdetect=d=0.03:pix_th=0.14", "-f", "null", "-"],
     { encoding: "utf8" },
   );
   const lines = (res.stderr ?? "").split(/\r?\n/);

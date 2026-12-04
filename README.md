@@ -6,9 +6,10 @@
 
 ## Fitur Utama Framework
 
-- **Mesin Ganda 2D + Continuous 360° 3D (`Continuous3DWorld`):**
+- **Mesin Tiga-Mode 2D + Continuous 360° 3D + Blender 5.3 Cinema (`blender_shots`):**
   - **2D Cinematic Explainer (`CameraRig` + `VfxLayer`):** multi-shot virtual (`zoom_burst`, `dutch_tilt`, `over_shoulder`, `dofBlur`), layout 3-zona `9:16`, 4-plane parallax, kartu diagram SVG/Lucide.
   - **Full 360° 3D / 2.5D World (`engine_mode: "continuous_3d"`):** satu kanvas WebGL `<ThreeCanvas>` persisten lintas-scene untuk *360° orbit*, *CatmullRom spline fly-through*, modulasi cahaya & kabut terowongan, *Bloom*, dan **Optical Radial Speed Blur (`RadialBlurEffect`)**.
+  - **Blender 5.3.0 EEVEE Cinema (`engine_mode: "blender_shots"`):** library Python reusable di `.agents/skills/blender-cinema/lib/` (Lit 2.5D Rig + 2-Bone Analytical IK, 50 ekspresi wajah 1024px, infinite high-speed rail treadmill, Y-turnout switching track, dark tunnel treadmill, procedural 48kHz Foley, storyboard verifier, & mastering CFR `-bf 0` / `-14 LUFS`) yang dijahit sebagai `shotClips` di Remotion.
 - **Rig Karakter 2D-in-3D (`Character25D`) & Pure 3D (`Stickman3D`):**
   - `Character25D`: kanvas `768×1024` deterministik dengan outline tinta kartun tebal, lengan/kaki kurva Bezier, kostum bertumpuk (`engineer`, `boss_gold`, `tycoon_tophat`, `rival_captain`, `citizen`), pose lengkap (`crouch_saw`, `point_angry`, `shrug`, `hold_newspaper`, `hold_teacup`, `hold_sign`, `hold_money`), cairan emosi naik (*purple flush*), asap telinga kartun, lip-sync `mouthOpen`, dan bayangan siluet akurat (`customDepthMaterial`).
 - **World-Building 360° & Hero Assets Blender 5.3:**
@@ -37,7 +38,8 @@ siliditahu-studio/
 │   │           ├── episodes/        # Panggung Continuous 3D terdaftar di registry.tsx
 │   │           ├── pipeline/        # tts, align, build-props, generate-sfx, render-cli, loudnorm, qa
 │   │           └── skins/           # Skin modular (lidi, detektif, brutal, glass, rick_3d, vox_doc)
-│   └── lidi-3d/                     # Skill penyutradaraan 3D 360°, aturan Blender & ANGLE WebGL
+│   ├── lidi-3d/                     # Skill penyutradaraan 3D 360°, aturan Blender & ANGLE WebGL
+│   └── blender-cinema/              # Skill & library Python V2 Blender 5.3 EEVEE Cinema (lib/)
 ├── .env.example                     # Template environment variable (salin menjadi .env)
 └── README.md
 ```

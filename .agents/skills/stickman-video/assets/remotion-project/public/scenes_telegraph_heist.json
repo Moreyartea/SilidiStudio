@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "meta": {
+    "title": "Pencuri Emas vs Kabel Telegraf 1880",
+    "language": "id",
+    "aspect_ratio": "9:16",
+    "target_duration_sec": 62,
+    "fps": 30,
+    "visual_style": "modern_explainer",
+    "skin": "rick_3d",
+    "caption_style": "karaoke",
+    "caption_variant": "clean_outline",
+    "emphasis_words": [
+      "brankas",
+      "kereta",
+      "kilat",
+      "listrik",
+      "cepat",
+      "terowongan",
+      "wesel",
+      "api",
+      "dikepung",
+      "mematikan"
+    ],
+    "scene_pad_sec": 0.0,
+    "engine_mode": "continuous_3d",
+    "episode_stage": "telegraph_heist_360",
+    "bgm": {
+      "track": "bgm_noir_mystery",
+      "volume": 0.08
+    }
+  },
+  "scenes": [
+    {
+      "id": "heist_s01",
+      "speaker": "narrator",
+      "text": "Tepat di jantung kota ngarai ini, seorang bandit menggasak brankas emas bank... lalu melompat ke atas kereta uap paling cepat di bumi!",
+      "emotion_tags": ["excited"],
+      "duration_hint_sec": 7.5,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "drawer_slam_lock", "anchorWord": "brankas", "volume": 0.56 },
+        { "name": "coin_clink", "anchorWord": "emas", "volume": 0.62 },
+        { "name": "train_whistle", "anchorWord": "kereta", "volume": 0.6 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "bank_vault_robbery_train", "anchorWord": "brankas", "label": "Bank Vault & Express" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    },
+    {
+      "id": "heist_s02",
+      "speaker": "narrator",
+      "text": "Di atas gerbong kaca ia tertawa sombong! Mustahil ada kuda atau sheriff yang mampu mengejar lokomotif ini!",
+      "emotion_tags": ["proud"],
+      "duration_hint_sec": 6.0,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "chuckle", "anchorWord": "tertawa", "volume": 0.55 },
+        { "name": "train_chug_loop", "anchorWord": "lokomotif", "volume": 0.5 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "bandit_express_coach", "anchorWord": "tertawa", "label": "Express Escape" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    },
+    {
+      "id": "heist_s03",
+      "speaker": "narrator",
+      "text": "Bandit itu lupa satu benda tipis di pinggir rel. Di kantor telegraf kota, petugas langsung mengetuk pesan darurat berkecepatan kilat!",
+      "emotion_tags": ["serious"],
+      "duration_hint_sec": 7.5,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "whoosh_flythrough", "anchorWord": "lupa", "volume": 0.48 },
+        { "name": "morse_telegraph_tap", "anchorWord": "mengetuk", "volume": 0.72 },
+        { "name": "charge_up", "anchorWord": "kilat", "volume": 0.52 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "morse_telegraph_key", "anchorWord": "mengetuk", "label": "Morse Telegraph Key" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    },
+    {
+      "id": "heist_s04",
+      "speaker": "narrator",
+      "text": "Saat lokomotif berjuang mendaki jembatan di atas jurang sungai yang deras, pulsa listrik di kabel tembaga melesat jutaan kali lebih cepat!",
+      "emotion_tags": ["excited"],
+      "duration_hint_sec": 8.5,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "river_rapids_rush", "anchorWord": "deras", "volume": 0.56 },
+        { "name": "electric_wire_zip", "anchorWord": "listrik", "volume": 0.68 },
+        { "name": "whoosh_flythrough", "anchorWord": "cepat", "volume": 0.48 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "bridge_pulse_overtake", "anchorWord": "listrik", "label": "Pulse Overtakes Train" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    },
+    {
+      "id": "heist_s05",
+      "speaker": "narrator",
+      "text": "Kilatan pesan menyalip jauh ke depan melewati menara air dan kamp pekerja... lalu langsung menembus gelapnya terowongan gunung utara!",
+      "emotion_tags": ["excited"],
+      "duration_hint_sec": 7.5,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "electric_wire_zip", "anchorWord": "menyalip", "volume": 0.64 },
+        { "name": "tunnel_echo_rumble", "anchorWord": "terowongan", "volume": 0.65 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "tunnel_wire_conduit_flythrough", "anchorWord": "terowongan", "label": "Tunnel Wire Chase" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    },
+    {
+      "id": "heist_s06",
+      "speaker": "narrator",
+      "text": "Jauh sebelum kereta keluar dari bukit, pita Morse sudah tercetak di pos utara! Sheriff langsung menarik tuas wesel pengalih jalur!",
+      "emotion_tags": ["surprised"],
+      "duration_hint_sec": 8.0,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "morse_telegraph_tap", "anchorWord": "Morse", "volume": 0.65 },
+        { "name": "station_bell_clang", "anchorWord": "utara", "volume": 0.6 },
+        { "name": "rail_snap_buckle", "anchorWord": "wesel", "volume": 0.62 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "north_outpost_switch", "anchorWord": "wesel", "label": "North Outpost & Switch" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    },
+    {
+      "id": "heist_s07",
+      "speaker": "narrator",
+      "text": "Begitu kereta keluar terowongan dengan gagah, rel langsung berbelok ke barikade! Rem berdecit memercikkan api, dan bandit langsung dikepung tanpa perlawanan!",
+      "emotion_tags": ["excited"],
+      "duration_hint_sec": 8.5,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "train_whistle", "anchorWord": "terowongan", "volume": 0.62 },
+        { "name": "train_brake_screech", "anchorWord": "api", "volume": 0.72 },
+        { "name": "drawer_slam_lock", "anchorWord": "dikepung", "volume": 0.58 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "siding_brake_ambush", "anchorWord": "api", "label": "Brake Sparks & Ambush" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    },
+    {
+      "id": "heist_s08",
+      "speaker": "narrator",
+      "text": "Untuk pertama kalinya dalam sejarah, informasi melesat lebih cepat daripada mesin terkuat... mengubah kabel tipis jadi senjata paling mematikan.",
+      "emotion_tags": ["proud"],
+      "duration_hint_sec": 7.5,
+      "background": "outdoor_field",
+      "layoutStyle": "three_d",
+      "cinematicScene": "telegraph_heist_360",
+      "hide_hud": true,
+      "characters": [],
+      "props": [],
+      "sfx": [],
+      "sfxEvents": [
+        { "name": "wind_high_altitude", "anchorWord": "sejarah", "volume": 0.55 },
+        { "name": "full_chord_resolve", "anchorWord": "mematikan", "volume": 0.6 }
+      ],
+      "vfx": [],
+      "visualCues": [
+        { "visual": "telegraph_360_crown", "anchorWord": "sejarah", "label": "360 Canyon Telegraph Panorama" }
+      ],
+      "transition_in": "none",
+      "transition_out": "none"
+    }
+  ]
+}

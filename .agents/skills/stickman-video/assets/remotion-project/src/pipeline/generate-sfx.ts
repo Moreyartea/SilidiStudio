@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const SFX_SAMPLE_RATE = 44100;
-const SFX_VERSION = 15;
+const SFX_VERSION = 16;
 
 /**
  * Write a standard 16-bit mono PCM WAV buffer from float samples in [-1, 1].
@@ -1868,6 +1868,70 @@ function makeWindHighAltitude(): Float32Array {
   }, 1514);
 }
 
+function makeMorseTelegraphTap(): Float32Array {
+  let ph = 0;
+  // Crisp Morse rhythm bursts: dot, dash, dot, dot, dash
+  const pulses: Array<[number, number]> = [
+    [0.02, 0.09],
+    [0.16, 0.34],
+    [0.42, 0.49],
+    [0.56, 0.63],
+    [0.72, 0.92],
+  ];
+  const dry = synthPhase(1.05, ({ t, dt, rand }) => {
+    let active = 0;
+    let edgeClick = 0;
+    for (const [s, e] of pulses) {
+      if (t >= s && t <= e) {
+        active = 1;
+        edgeClick = Math.exp(-(t - s) * 85);
+      } else if (t > e && t < e + 0.04) {
+        edgeClick = Math.exp(-(t - e) * 95) * 0.65;
+      }
+    }
+    ph += 2 * Math.PI * 1180 * dt;
+    const n = (rand() * 2 - 1) * edgeClick * 0.75;
+    const tone = Math.sin(ph) * active * 0.42 + n;
+    return tone * adsr(t, 1.05, 0.005, 0.05, 0.85, 0.08);
+  }, 1601);
+  return addRoomReverb(dry, 0.26, 0.35, 0.2);
+}
+
+function makeElectricWireZip(): Float32Array {
+  let ph1 = 0;
+  let ph2 = 0;
+  let lp = 0;
+  const dry = synthPhase(0.9, ({ t, p, dt, rand }) => {
+    const sweep = 1800 + Math.sin(p * Math.PI) * 2600 - p * 900;
+    ph1 += 2 * Math.PI * sweep * dt;
+    ph2 += 2 * Math.PI * (sweep * 0.51) * dt;
+    const crack = rand() * 2 - 1;
+    lp += 0.55 * (crack - lp);
+    const spark = (crack - lp) * (0.4 + 0.6 * Math.sin(t * 90));
+    const env = adsr(t, 0.9, 0.03, 0.14, 0.65, 0.28);
+    return (Math.sin(ph1) * 0.24 + Math.sin(ph2) * 0.18 + spark * 0.48) * env * 0.85;
+  }, 1602);
+  return addRoomReverb(dry, 0.24, 0.28, 0.18);
+}
+
+function makeTrainBrakeScreech(): Float32Array {
+  let ph1 = 0;
+  let ph2 = 0;
+  let lp = 0;
+  const dry = synthPhase(1.45, ({ t, p, dt, rand }) => {
+    const fBase = 1780 - p * 460 + Math.sin(t * 36) * 45;
+    ph1 += 2 * Math.PI * fBase * dt;
+    ph2 += 2 * Math.PI * (fBase * 1.43) * dt;
+    const n = rand() * 2 - 1;
+    lp += 0.38 * (n - lp);
+    const screech = (Math.sin(ph1) * 0.34 + Math.sin(ph2) * 0.22) * Math.max(0, 1 - p * 0.55);
+    const steam = (n - lp) * (0.45 + p * 0.45);
+    const env = adsr(t, 1.45, 0.04, 0.18, 0.72, 0.42);
+    return (screech + steam * 0.72) * env * 0.82;
+  }, 1603);
+  return addRoomReverb(dry, 0.34, 0.42, 0.28);
+}
+
 export function ensureBuiltinSfx(projectRoot: string): string[] {
   const sfxDir = join(projectRoot, "public", "sfx");
   if (!existsSync(sfxDir)) {
@@ -1988,6 +2052,10 @@ export function ensureBuiltinSfx(projectRoot: string): string[] {
     "river_rapids_rush.wav": makeRiverRapidsRush,
     "station_bell_clang.wav": makeStationBellClang,
     "wind_high_altitude.wav": makeWindHighAltitude,
+    // Telegraph Chase & Emergency Brake Foley (v16)
+    "morse_telegraph_tap.wav": makeMorseTelegraphTap,
+    "electric_wire_zip.wav": makeElectricWireZip,
+    "train_brake_screech.wav": makeTrainBrakeScreech,
     // Backward-compatible legacy aliases (upgraded to 44.1kHz rich DSP)
     "pop.wav": makePopBubble,
     "whoosh.wav": () => makeWhooshFast(0.30, 2600),

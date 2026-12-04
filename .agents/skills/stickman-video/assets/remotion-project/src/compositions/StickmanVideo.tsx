@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Audio } from "@remotion/media";
-import { AbsoluteFill, Sequence, staticFile, useVideoConfig } from "remotion";
+import { AbsoluteFill, OffthreadVideo, Sequence, staticFile, useVideoConfig } from "remotion";
 import { CaptionOverlay } from "../components/Caption";
 import { Continuous3DWorld } from "../components/three/Continuous3DWorld";
 import { getSkinConfig } from "../skins";
@@ -28,6 +28,7 @@ export const StickmanVideo: React.FC<VideoProps> = ({
   const skinCfg = getSkinConfig(skin);
   const rootBg = skinCfg.background.palettes[scenes[0]?.background ?? "office"].top;
   const isContinuous3d = engineMode === "continuous_3d" && Boolean(episodeStage);
+  const isBlenderShots = engineMode === "blender_shots";
 
   const timeline = useMemo(() => {
     let cursor = 0;
@@ -76,9 +77,94 @@ export const StickmanVideo: React.FC<VideoProps> = ({
       : 1.0;
   };
 
+  const computeSfxSpeechDuck = (scene: VideoProps["scenes"][number], sceneLocalFrame: number): number => {
+    if (scene.words.length === 0) return 1.0;
+    const sampleDuck = (lf: number) => {
+      const audioSec = (lf - AUDIO_OFFSET_FRAMES) / safeFps;
+      const speaking = scene.words.some(
+        (w) => audioSec >= w.startSec - 0.08 && audioSec <= w.endSec + 0.12,
+      );
+      return speaking ? 0.52 : 1.0;
+    };
+    return (sampleDuck(sceneLocalFrame - 3) + sampleDuck(sceneLocalFrame) * 2 + sampleDuck(sceneLocalFrame + 3)) / 4;
+  };
+
   return (
     <AbsoluteFill style={{ backgroundColor: rootBg }}>
-      {isContinuous3d && episodeStage ? (
+      {isBlenderShots ? (
+        timeline.map(({ scene, from }) => {
+          const dur = Math.max(1, scene.durationInFrames);
+          const timedSfx = [...(scene.sfxEvents ?? []), ...(scene.autoSfxEvents ?? [])];
+          const effVariant = captionVariant ?? skinCfg.caption.displayVariant;
+          return (
+            <Sequence key={scene.id} name={scene.id} from={from} durationInFrames={dur}>
+              {scene.shotClips && scene.shotClips.length > 0 ? (
+                (() => {
+                  let clipCursor = 0;
+                  return scene.shotClips.map((clip, cIdx) => {
+                    const clipFrom = clipCursor;
+                    clipCursor += clip.durationInFrames;
+                    return (
+                      <Sequence
+                        key={`${scene.id}-clip-${cIdx}`}
+                        from={clipFrom}
+                        durationInFrames={clip.durationInFrames}
+                      >
+                        <OffthreadVideo
+                          src={staticFile(clip.publicPath)}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                          muted
+                        />
+                      </Sequence>
+                    );
+                  });
+                })()
+              ) : scene.shotVideoPath ? (
+                <OffthreadVideo
+                  src={staticFile(scene.shotVideoPath)}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  muted
+                />
+              ) : null}
+              {scene.audioPublicPath ? (
+                <Sequence from={AUDIO_OFFSET_FRAMES}>
+                  <Audio src={staticFile(scene.audioPublicPath)} volume={0.92} />
+                </Sequence>
+              ) : null}
+              {scene.sfxPublicPaths.map((sfxPath, idx) => (
+                <Audio key={`${sfxPath}-${idx}`} src={staticFile(sfxPath)} volume={0.28} />
+              ))}
+              {timedSfx.map((ev, idx) => {
+                const triggerFrame =
+                  ev.atSec !== undefined
+                    ? Math.min(dur - 2, Math.max(0, Math.round(ev.atSec * safeFps)))
+                    : ev.at > 1.0
+                      ? Math.min(dur - 2, Math.max(0, Math.round(ev.at * safeFps)))
+                      : Math.min(dur - 2, Math.max(0, Math.round(ev.at * dur)));
+                return (
+                  <Sequence key={`sfx-ev-${ev.name}-${idx}`} from={triggerFrame}>
+                    <Audio
+                      src={staticFile(ev.publicPath)}
+                      volume={(f) => ev.volume * computeSfxSpeechDuck(scene, triggerFrame + f)}
+                    />
+                  </Sequence>
+                );
+              })}
+              <Sequence from={AUDIO_OFFSET_FRAMES}>
+                <CaptionOverlay
+                  words={scene.words}
+                  mode={captionStyle}
+                  isPortrait={isPortrait}
+                  skin={skinCfg.id}
+                  variantOverride={captionVariant}
+                  emphasisWords={emphasisWords}
+                  bottomOffset={effVariant === "clean_outline" ? "19%" : "11%"}
+                />
+              </Sequence>
+            </Sequence>
+          );
+        })
+      ) : isContinuous3d && episodeStage ? (
         <>
           <Continuous3DWorld
             episodeStage={episodeStage}
@@ -94,11 +180,11 @@ export const StickmanVideo: React.FC<VideoProps> = ({
               <Sequence key={scene.id} name={scene.id} from={from} durationInFrames={dur}>
                 {scene.audioPublicPath ? (
                   <Sequence from={AUDIO_OFFSET_FRAMES}>
-                    <Audio src={staticFile(scene.audioPublicPath)} volume={0.68} />
+                    <Audio src={staticFile(scene.audioPublicPath)} volume={0.92} />
                   </Sequence>
                 ) : null}
                 {scene.sfxPublicPaths.map((sfxPath, idx) => (
-                  <Audio key={`${sfxPath}-${idx}`} src={staticFile(sfxPath)} volume={0.32} />
+                  <Audio key={`${sfxPath}-${idx}`} src={staticFile(sfxPath)} volume={0.28} />
                 ))}
                 {timedSfx.map((ev, idx) => {
                   const triggerFrame =
@@ -109,7 +195,10 @@ export const StickmanVideo: React.FC<VideoProps> = ({
                         : Math.min(dur - 2, Math.max(0, Math.round(ev.at * dur)));
                   return (
                     <Sequence key={`sfx-ev-${ev.name}-${idx}`} from={triggerFrame}>
-                      <Audio src={staticFile(ev.publicPath)} volume={ev.volume} />
+                      <Audio
+                        src={staticFile(ev.publicPath)}
+                        volume={(f) => ev.volume * computeSfxSpeechDuck(scene, triggerFrame + f)}
+                      />
                     </Sequence>
                   );
                 })}

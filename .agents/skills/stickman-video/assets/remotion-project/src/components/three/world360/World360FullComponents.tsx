@@ -27,7 +27,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  * Ensures zero holes from any angle: corridor flats, North valley, South town plaza,
  * 27m wide river gorge at z=26..52, and volumetric closed 360 mesa plateaus.
  */
-export function sampleTerrainHeight(x: number, z: number): number {
+export function sampleTerrainHeight(x: number, z: number, extendedNorth = false): number {
   const ax = Math.abs(x);
 
   // 1. Gorge cut from West to East (z = 25.5 .. 52.5), smoothly closing into canyon walls past |x| > 82m
@@ -42,23 +42,43 @@ export function sampleTerrainHeight(x: number, z: number): number {
     gorgeDrop = stepped;
   }
 
-  // 2. Keep center rail corridor, camp pocket, water tower pocket, and South station town plaza flat
-  const inTrackCorridor = ax < 4.8 && z > -86 && z < 108;
+  // Optional Northern Dry Canyon Ravine (z = -141 .. -111) spanned by NorthTimberTrestle3D
+  let northRavineDrop = 0;
+  if (extendedNorth) {
+    const nMeander = Math.sin(x * 0.05 + 1.1) * 1.8;
+    const nz = z - nMeander;
+    const nXFade = 1 - smoothstep(72, 100, ax);
+    if (nz > -141.0 && nz < -111.0 && nXFade > 0.005) {
+      const nu = Math.sin(((nz + 141.0) / 30.0) * Math.PI);
+      const rawN = Math.pow(nu, 1.25) * 9.2 * nXFade;
+      northRavineDrop = rawN * 0.75 + (Math.floor(rawN * 0.5) / 0.5) * 0.25;
+    }
+  }
+
+  // 2. Keep center rail corridor, camp pocket, water tower pocket, north outpost pocket, and South station town plaza flat
+  const minTrackZ = extendedNorth ? -252 : -86;
+  const inTrackCorridor = ax < 4.8 && z > minTrackZ && z < 108;
   const inWestCamp = x >= -10.5 && x <= -3.0 && z >= -4.5 && z <= 14.0;
   const inEastTower = x >= 3.0 && x <= 10.5 && z >= 4.5 && z <= 17.0;
+  const inNorthOutpost = extendedNorth
+    ? x >= -11.5 && x <= -3.0 && z >= -224.0 && z <= -205.0
+    : x >= -11.5 && x <= -3.0 && z >= -64.5 && z <= -51.5;
   const inSouthPlaza = ax <= 23.0 && z >= 53.5 && z <= 114.0;
 
   if (gorgeDrop > 0.05) {
     return -0.02 - gorgeDrop;
   }
-  if (inTrackCorridor || inWestCamp || inEastTower || inSouthPlaza) {
+  if (northRavineDrop > 0.05) {
+    return -0.02 - northRavineDrop;
+  }
+  if (inTrackCorridor || inWestCamp || inEastTower || inNorthOutpost || inSouthPlaza) {
     return -0.02;
   }
 
-  // 3. North Valley open desert (z = -44 .. -108, |x| < 28)
-  let height = 0;
+  // 3. North Valley open desert
+  const northMin = extendedNorth ? -252 : -106;
   const canyonWallMask = smoothstep(9.5, 19.0, ax);
-  const valleyFade = z < -43 && z > -106 ? 1 - smoothstep(16, 36, ax) * 0.45 : 1;
+  const valleyFade = z < -43 && z > northMin ? 1 - smoothstep(16, 36, ax) * 0.45 : 1;
 
   const mesaNoise =
     Math.sin(x * 0.11 + 0.5) * 1.4 +
@@ -68,7 +88,6 @@ export function sampleTerrainHeight(x: number, z: number): number {
   // Inner mesa plateau flanks (solid volumetric top & outer slopes up to |x|=46)
   const mesaPlateauEnvelope = smoothstep(9.8, 17.5, ax) * (1 - smoothstep(42, 62, ax));
   let plateauH = (17.5 + mesaNoise * 1.1) * mesaPlateauEnvelope;
-  // Quantized terraced step look on steep slopes
   if (plateauH > 1.2 && plateauH < 16.5) {
     plateauH = plateauH * 0.68 + (Math.round(plateauH * 0.42) / 0.42) * 0.32;
   }
@@ -81,19 +100,20 @@ export function sampleTerrainHeight(x: number, z: number): number {
     tunnelHill = zBlend * xOut * (14.5 + mesaNoise * 0.7);
   }
 
-  // Outer 360-degree mountain horizon ring (r = 86 .. 145m)
-  const dist = Math.hypot(x, z);
-  const horizonMask = smoothstep(82, 122, dist);
+  // Outer 360-degree mountain horizon ring (expands when extendedNorth is true)
+  const dist = extendedNorth ? Math.hypot(x * 1.45, z + 68) : Math.hypot(x, z);
+  const hStart = extendedNorth ? 195 : 82;
+  const hEnd = extendedNorth ? 255 : 122;
+  const horizonMask = smoothstep(hStart, hEnd, dist);
   const horizonRidge =
-    horizonMask * (14.0 + Math.abs(Math.sin(Math.atan2(z, x) * 7.0)) * 12.5 + mesaNoise * 1.3);
+    horizonMask * (16.0 + Math.abs(Math.sin(Math.atan2(z, x) * 7.0)) * 14.5 + mesaNoise * 1.3);
 
-  // Subtle North valley desert dunes
   const northDune =
     z < -44
       ? (1 - horizonMask) * (0.45 + Math.sin(x * 0.14) * Math.cos(z * 0.11) * 0.65)
       : 0;
 
-  height = Math.max(plateauH * valleyFade, tunnelHill, horizonRidge, northDune) - canyonWallMask * 0.01;
+  const height = Math.max(plateauH * valleyFade, tunnelHill, horizonRidge, northDune) - canyonWallMask * 0.01;
   return Math.max(-0.02, height);
 }
 
@@ -104,18 +124,19 @@ function buildTerrainGeometry(
   segD: number,
   centerZ: number,
   isOuterSkirt: boolean,
+  extendedNorth = false,
 ): THREE.BufferGeometry {
   const geo = new THREE.PlaneGeometry(width, depth, segW, segD);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
+  const zMinClamp = extendedNorth ? -255 : -90;
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i) + centerZ;
     pos.setZ(i, z);
-    let y = sampleTerrainHeight(x, z);
-    if (isOuterSkirt && Math.abs(x) < 106 && z > -90 && z < 110) {
-      // Push outer skirt cleanly beneath the entire inner high-res footprint (224x210 around z=10)
+    let y = sampleTerrainHeight(x, z, extendedNorth);
+    if (isOuterSkirt && Math.abs(x) < 106 && z > zMinClamp && z < 110) {
       y -= 4.5;
     }
     pos.setY(i, y);
@@ -164,11 +185,25 @@ function buildTerrainGeometry(
 /**
  * Seamless 300x300m Dual-LOD volumetric canyon & horizon terrain (zero flat backdrop planes).
  */
-export const TerrainHeightfield360: React.FC = () => {
+export const TerrainHeightfield360: React.FC<{ extendedNorth?: boolean }> = ({
+  extendedNorth = false,
+}) => {
   const sandTex = useMemo(() => getDesertSandTexture(), []);
   const { bumpMap: strataBump } = useMemo(() => getCanyonStrataTextures(), []);
-  const innerGeo = useMemo(() => buildTerrainGeometry(224, 210, 168, 180, 10, false), []);
-  const outerGeo = useMemo(() => buildTerrainGeometry(420, 420, 96, 96, 10, true), []);
+  const innerGeo = useMemo(
+    () =>
+      extendedNorth
+        ? buildTerrainGeometry(224, 380, 144, 220, -72, false, true)
+        : buildTerrainGeometry(224, 210, 168, 180, 10, false, false),
+    [extendedNorth],
+  );
+  const outerGeo = useMemo(
+    () =>
+      extendedNorth
+        ? buildTerrainGeometry(620, 660, 100, 110, -72, true, true)
+        : buildTerrainGeometry(420, 420, 96, 96, 10, true, false),
+    [extendedNorth],
+  );
 
   useEffect(() => {
     return () => {
@@ -195,10 +230,22 @@ export const TerrainHeightfield360: React.FC = () => {
   );
 };
 
+export interface DesertSignOverrides {
+  gap?: [string, string];
+  tunnel?: [string, string];
+  bridge?: [string, string];
+  station?: [string, string];
+  banner?: [string, string];
+  hideBanner?: boolean;
+}
+
 /**
  * Instanced 360 desert ecosystem: prickly-pear cacti, giant saguaros, sagebrush, scree rocks, hoodoo spires, and trackside wooden signs.
  */
-export const DesertDetails360: React.FC = () => {
+export const DesertDetails360: React.FC<{
+  signOverrides?: DesertSignOverrides;
+  extendedNorth?: boolean;
+}> = ({ signOverrides, extendedNorth = false }) => {
   const trunkRef = useRef<THREE.InstancedMesh>(null);
   const padLRef = useRef<THREE.InstancedMesh>(null);
   const padRRef = useRef<THREE.InstancedMesh>(null);
@@ -210,75 +257,100 @@ export const DesertDetails360: React.FC = () => {
 
   const pricklyList = useMemo(() => {
     const list: Array<{ x: number; y: number; z: number; s: number; rot: number }> = [];
-    for (let i = 0; i < 42; i++) {
+    const total = extendedNorth ? 68 : 42;
+    const zStart = extendedNorth ? -235 : -82;
+    for (let i = 0; i < total; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (3.2 + hash1d(i * 5 + 1) * 7.8);
-      const z = -82 + i * 4.4;
+      const z = zStart + i * 4.8;
       if (z > 24 && z < 56) continue;
+      if (extendedNorth && z > -142 && z < -110) continue;
       if (z > 62 && z < 106) continue;
       if (x < -3.0 && z > -5 && z < 15) continue;
+      if (x < -1.0 && x > -12.0 && z > -226 && z < -194) continue;
+      if (x < -3.0 && z > -64.5 && z < -51.5) continue;
       if (x > 3.0 && z > 4 && z < 18) continue;
-      const y = sampleTerrainHeight(x, z);
+      const y = sampleTerrainHeight(x, z, extendedNorth);
       if (y > 6) continue;
       list.push({ x, y, z, s: 0.78 + hash1d(i * 3) * 0.55, rot: hash1d(i * 19) * Math.PI });
-      if (list.length >= 32) break;
+      if (list.length >= (extendedNorth ? 48 : 32)) break;
     }
     return list;
-  }, []);
+  }, [extendedNorth]);
 
   const saguaroList = useMemo(() => {
     const list: Array<{ x: number; y: number; z: number; h: number; rot: number }> = [];
-    for (let i = 0; i < 40; i++) {
+    const total = extendedNorth ? 56 : 40;
+    for (let i = 0; i < total; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const z = i < 20 ? -48 - (i * 2.4) : -12 + (i - 20) * 6.5;
+      const z = extendedNorth
+        ? i < 36
+          ? -48 - i * 5.2
+          : -12 + (i - 36) * 6.5
+        : i < 20
+          ? -48 - i * 2.4
+          : -12 + (i - 20) * 6.5;
       const x = side * (7.5 + hash1d(i * 11 + 3) * 18.0);
       if (z > 24 && z < 56) continue;
+      if (extendedNorth && z > -142 && z < -110) continue;
       if (z > 58 && Math.abs(x) < 23) continue;
-      const y = sampleTerrainHeight(x, z);
+      if (x < -1.0 && x > -12.0 && z > -226 && z < -192) continue;
+      if (x < -1.0 && x > -12.0 && z > -66 && z < -45) continue;
+      const y = sampleTerrainHeight(x, z, extendedNorth);
       const slopeCheck = Math.max(
-        Math.abs(sampleTerrainHeight(x + 0.6, z) - y),
-        Math.abs(sampleTerrainHeight(x, z + 0.6) - y),
+        Math.abs(sampleTerrainHeight(x + 0.6, z, extendedNorth) - y),
+        Math.abs(sampleTerrainHeight(x, z + 0.6, extendedNorth) - y),
       );
       if (slopeCheck > 0.35) continue;
       list.push({ x, y, z, h: 3.1 + hash1d(i * 7) * 1.6, rot: hash1d(i * 13) * Math.PI * 2 });
-      if (list.length >= 20) break;
+      if (list.length >= (extendedNorth ? 34 : 20)) break;
     }
     return list;
-  }, []);
+  }, [extendedNorth]);
 
   const shrubList = useMemo(() => {
     const list: Array<{ x: number; y: number; z: number; s: number }> = [];
-    for (let i = 0; i < 120; i++) {
+    const total = extendedNorth ? 170 : 120;
+    const zStart = extendedNorth ? -240 : -85;
+    for (let i = 0; i < total; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (2.8 + hash1d(i * 17 + 1) * 18.5);
-      const z = -85 + i * 1.65;
+      const z = zStart + i * (extendedNorth ? 2.0 : 1.65);
       if (z > 25 && z < 54) continue;
+      if (extendedNorth && z > -142 && z < -110) continue;
       if (z > 62 && z < 107 && Math.abs(x) < 20) continue;
-      const y = sampleTerrainHeight(x, z);
+      if (x < -1.0 && x > -12.0 && z > -226 && z < -192) continue;
+      if (x < -1.0 && x > -12.0 && z > -66 && z < -45) continue;
+      const y = sampleTerrainHeight(x, z, extendedNorth);
       const slopeCheck = Math.max(
-        Math.abs(sampleTerrainHeight(x + 0.5, z) - y),
-        Math.abs(sampleTerrainHeight(x, z + 0.5) - y),
+        Math.abs(sampleTerrainHeight(x + 0.5, z, extendedNorth) - y),
+        Math.abs(sampleTerrainHeight(x, z + 0.5, extendedNorth) - y),
       );
       if (y > 8 || slopeCheck > 0.3) continue;
       list.push({ x, y, z, s: 0.45 + hash1d(i * 23) * 0.55 });
-      if (list.length >= 70) break;
+      if (list.length >= (extendedNorth ? 105 : 70)) break;
     }
     return list;
-  }, []);
+  }, [extendedNorth]);
 
   const rockList = useMemo(() => {
     const list: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number; rot: number }> = [];
-    for (let i = 0; i < 160; i++) {
+    const total = extendedNorth ? 210 : 160;
+    const zStart = extendedNorth ? -240 : -84;
+    for (let i = 0; i < total; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (2.8 + hash1d(i * 29 + 2) * 19.0);
-      const z = -84 + i * 1.24;
+      const z = zStart + i * (extendedNorth ? 1.65 : 1.24);
       if (z > 25 && z < 54) continue;
+      if (extendedNorth && z > -142 && z < -110) continue;
       if (z > 62 && z < 106 && Math.abs(x) < 21) continue;
+      if (x < -1.0 && x > -12.0 && z > -226 && z < -192) continue;
+      if (x < -1.0 && x > -12.0 && z > -66 && z < -45) continue;
       if (Math.abs(x) < 2.6 && z < 26) continue;
-      const y = sampleTerrainHeight(x, z);
+      const y = sampleTerrainHeight(x, z, extendedNorth);
       const slopeCheck = Math.max(
-        Math.abs(sampleTerrainHeight(x + 0.6, z) - y),
-        Math.abs(sampleTerrainHeight(x, z + 0.6) - y),
+        Math.abs(sampleTerrainHeight(x + 0.6, z, extendedNorth) - y),
+        Math.abs(sampleTerrainHeight(x, z + 0.6, extendedNorth) - y),
       );
       if (slopeCheck > 0.28) continue;
       list.push({
@@ -290,10 +362,10 @@ export const DesertDetails360: React.FC = () => {
         sz: 0.35 + hash1d(i * 13 + 9) * 1.0,
         rot: hash1d(i * 31) * Math.PI,
       });
-      if (list.length >= 75) break;
+      if (list.length >= (extendedNorth ? 105 : 75)) break;
     }
     return list;
-  }, []);
+  }, [extendedNorth]);
 
   useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
@@ -361,13 +433,17 @@ export const DesertDetails360: React.FC = () => {
 
   const signTextures = useMemo(
     () => ({
-      gap: getSignboardTexture("39 FT EXPANSION GAP", "TRACK SPEC #1880"),
-      tunnel: getSignboardTexture("NORTH MESA TUNNEL", "CLEARANCE 4.3M"),
-      bridge: getSignboardTexture("GORGE BRIDGE 80T", "RIVER CROSSING"),
-      station: getSignboardTexture("UNION TERMINAL", "NEXT STOP ->"),
-      banner: getSignboardTexture("FIRST LINE IN GETS IT ALL!", "GRAND TERMINUS RACE", "#b91c1c", "#d97706"),
+      gap: getSignboardTexture(...(signOverrides?.gap ?? ["39 FT EXPANSION GAP", "TRACK SPEC #1880"])),
+      tunnel: getSignboardTexture(...(signOverrides?.tunnel ?? ["NORTH MESA TUNNEL", "CLEARANCE 4.3M"])),
+      bridge: getSignboardTexture(...(signOverrides?.bridge ?? ["GORGE BRIDGE 80T", "RIVER CROSSING"])),
+      station: getSignboardTexture(...(signOverrides?.station ?? ["UNION TERMINAL", "NEXT STOP ->"])),
+      banner: getSignboardTexture(
+        ...(signOverrides?.banner ?? ["FIRST LINE IN GETS IT ALL!", "GRAND TERMINUS RACE"]),
+        "#b91c1c",
+        "#d97706",
+      ),
     }),
-    [],
+    [signOverrides],
   );
 
   const hoodoos: Array<{ x: number; z: number; h: number }> = [
@@ -375,6 +451,14 @@ export const DesertDetails360: React.FC = () => {
     { x: 12.2, z: -61, h: 7.8 },
     { x: -14.8, z: -72, h: 5.8 },
     { x: 10.6, z: -49, h: 5.2 },
+    ...(extendedNorth
+      ? [
+          { x: -13.5, z: -98, h: 7.2 },
+          { x: 13.8, z: -148, h: 8.4 },
+          { x: -12.8, z: -175, h: 6.8 },
+          { x: 12.4, z: -202, h: 7.4 },
+        ]
+      : []),
   ];
 
   const signs: Array<{ pos: [number, number, number]; rotY: number; tex: THREE.CanvasTexture | null }> = [
@@ -421,9 +505,9 @@ export const DesertDetails360: React.FC = () => {
         <meshStandardMaterial color="#a14d1c" roughness={0.92} />
       </instancedMesh>
 
-      {/* North Valley Eroded Hoodoo Spires */}
+      {/* North Valley Eroded Hoodoo Spires (embedded deeper so hillside bases never float) */}
       {hoodoos.map((hd, idx) => (
-        <group key={idx} position={[hd.x, sampleTerrainHeight(hd.x, hd.z), hd.z]}>
+        <group key={idx} position={[hd.x, sampleTerrainHeight(hd.x, hd.z, extendedNorth) - 2.4, hd.z]}>
           <mesh position={[0, hd.h * 0.45, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.55, 1.15, hd.h * 0.9, 7]} />
             <meshStandardMaterial color="#c2410c" roughness={0.9} />
@@ -450,10 +534,12 @@ export const DesertDetails360: React.FC = () => {
       ))}
 
       {/* Grand Terminal Banner Text Panel Mounted onto station_terminal Entrance */}
-      <mesh position={[1.8, 5.2, 66.52]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[8.1, 1.05]} />
-        <meshBasicMaterial map={signTextures.banner ?? undefined} side={THREE.DoubleSide} />
-      </mesh>
+      {!signOverrides?.hideBanner && (
+        <mesh position={[1.8, 5.2, 66.52]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[8.1, 1.05]} />
+          <meshBasicMaterial map={signTextures.banner ?? undefined} side={THREE.DoubleSide} />
+        </mesh>
+      )}
     </group>
   );
 };
@@ -491,10 +577,11 @@ function createIBeamProfile(): THREE.Shape {
  * arch bridge, and turnout siding switch (z=54.5) into Station Platforms 1 & 2 (z=104).
  */
 export const RailTrackSystemFull: React.FC<{
-  gapZ?: number;
+  gapZ?: number | null;
   gapWidth?: number;
   heatRatio?: number;
-}> = ({ gapZ = 1.4, gapWidth = 0.16, heatRatio = 0 }) => {
+  extendedNorth?: boolean;
+}> = ({ gapZ = 1.4, gapWidth = 0.16, heatRatio = 0, extendedNorth = false }) => {
   const { map: ballastMap, bumpMap: ballastBump } = useMemo(() => getPebbleBallastTextures(), []);
   const sleeperTex = useMemo(() => getWoodSleeperTexture(), []);
 
@@ -502,10 +589,12 @@ export const RailTrackSystemFull: React.FC<{
   const plateRef = useRef<THREE.InstancedMesh>(null);
   const spikeRef = useRef<THREE.InstancedMesh>(null);
 
+  const minZ = extendedNorth ? -245 : -84;
+
   const sleeperCoords = useMemo(() => {
     const out: Array<{ x: number; z: number; yaw: number }> = [];
-    // Main line (-84 .. +104)
-    for (let z = -84; z <= 104; z += 0.85) {
+    // Main line (minZ .. +104)
+    for (let z = minZ; z <= 104; z += 0.85) {
       out.push({ x: 0, z, yaw: 0 });
     }
     // Siding turnout (54.5 .. 104, shifting from x=0 to x=+3.6 over 16m)
@@ -516,7 +605,7 @@ export const RailTrackSystemFull: React.FC<{
       out.push({ x: sx, z, yaw: dx });
     }
     return out;
-  }, []);
+  }, [minZ]);
 
   useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
@@ -562,17 +651,23 @@ export const RailTrackSystemFull: React.FC<{
       return g;
     };
 
-    // Ballast north of gorge (-85..26.8) and south of gorge (51.2..105) + siding (56..105)
-    const ballastN = { geo: makeExtrudeZ(bShape, 111.8), cz: -29.1 };
+    // Ballast north of gorge (split cleanly at North Ravine -140..-112 if extendedNorth)
+    const ballastN1 = extendedNorth
+      ? { geo: makeExtrudeZ(bShape, 138.8), cz: -42.6 } // -112 .. +26.8
+      : { geo: makeExtrudeZ(bShape, 111.8), cz: -29.1 };
+    const ballastN2 = extendedNorth ? { geo: makeExtrudeZ(bShape, 105.0), cz: -192.5 } : null; // -245 .. -140
     const ballastS = { geo: makeExtrudeZ(bShape, 53.8), cz: 78.1 };
     const ballastSid = { geo: makeExtrudeZ(bShape, 49.0), cz: 80.5, x: 3.6 };
 
-    // Main rail split at gapZ
-    const half = gapWidth * 0.5;
-    const lenA = gapZ - half - -85;
-    const lenB = 105 - (gapZ + half);
-    const railA = { geo: makeExtrudeZ(rShape, lenA), cz: -85 + lenA * 0.5 };
-    const railB = { geo: makeExtrudeZ(rShape, lenB), cz: gapZ + half + lenB * 0.5 };
+    // Main rail continuous when gapZ === null, otherwise split cleanly at gapZ
+    const railStart = minZ - 1;
+    const hasGap = gapZ !== null;
+    const effectiveGapZ = gapZ ?? 1.4;
+    const half = hasGap ? gapWidth * 0.5 : 0;
+    const lenA = hasGap ? effectiveGapZ - half - railStart : 105 - railStart;
+    const lenB = hasGap ? 105 - (effectiveGapZ + half) : 0;
+    const railA = { geo: makeExtrudeZ(rShape, lenA), cz: railStart + lenA * 0.5 };
+    const railB = hasGap ? { geo: makeExtrudeZ(rShape, lenB), cz: effectiveGapZ + half + lenB * 0.5 } : null;
 
     // Siding curved rails (54.5 .. 105)
     const curveL = new THREE.CatmullRomCurve3(
@@ -591,7 +686,8 @@ export const RailTrackSystemFull: React.FC<{
     );
 
     return {
-      ballastN,
+      ballastN1,
+      ballastN2,
       ballastS,
       ballastSid,
       railA,
@@ -599,15 +695,16 @@ export const RailTrackSystemFull: React.FC<{
       sidingL: new THREE.TubeGeometry(curveL, 36, 0.055, 6, false),
       sidingR: new THREE.TubeGeometry(curveR, 36, 0.055, 6, false),
     };
-  }, [gapWidth, gapZ]);
+  }, [extendedNorth, gapWidth, gapZ, minZ]);
 
   useEffect(() => {
     return () => {
-      geometries.ballastN.geo.dispose();
+      geometries.ballastN1.geo.dispose();
+      geometries.ballastN2?.geo.dispose();
       geometries.ballastS.geo.dispose();
       geometries.ballastSid.geo.dispose();
       geometries.railA.geo.dispose();
-      geometries.railB.geo.dispose();
+      geometries.railB?.geo.dispose();
       geometries.sidingL.dispose();
       geometries.sidingR.dispose();
     };
@@ -615,14 +712,17 @@ export const RailTrackSystemFull: React.FC<{
 
   const railColor = heatRatio > 0.05 ? "#f59e0b" : "#94a3b8";
 
+  const ballastList = [
+    { g: geometries.ballastN1.geo, x: 0, z: geometries.ballastN1.cz },
+    ...(geometries.ballastN2 ? [{ g: geometries.ballastN2.geo, x: 0, z: geometries.ballastN2.cz }] : []),
+    { g: geometries.ballastS.geo, x: 0, z: geometries.ballastS.cz },
+    { g: geometries.ballastSid.geo, x: geometries.ballastSid.x, z: geometries.ballastSid.cz },
+  ];
+
   return (
     <group>
       {/* Pebble Ballast Roadbeds */}
-      {[
-        { g: geometries.ballastN.geo, x: 0, z: geometries.ballastN.cz },
-        { g: geometries.ballastS.geo, x: 0, z: geometries.ballastS.cz },
-        { g: geometries.ballastSid.geo, x: geometries.ballastSid.x, z: geometries.ballastSid.cz },
-      ].map((b, idx) => (
+      {ballastList.map((b, idx) => (
         <mesh key={idx} geometry={b.g} position={[b.x, -0.01, b.z]} receiveShadow>
           <meshStandardMaterial
             map={ballastMap ?? undefined}
@@ -648,32 +748,37 @@ export const RailTrackSystemFull: React.FC<{
         <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.32} />
       </instancedMesh>
 
-      {/* Main Flanged I-Beam Steel Rails + Gap Hardware */}
+      {/* Main Flanged I-Beam Steel Rails + Optional Gap Hardware */}
       {[-0.68, 0.68].map((rx) => (
         <React.Fragment key={rx}>
           <mesh geometry={geometries.railA.geo} position={[rx, 0.145, geometries.railA.cz]} castShadow receiveShadow>
             <meshStandardMaterial color={railColor} metalness={0.82} roughness={0.22} />
           </mesh>
-          <mesh geometry={geometries.railB.geo} position={[rx, 0.145, geometries.railB.cz]} castShadow receiveShadow>
-            <meshStandardMaterial color={railColor} metalness={0.82} roughness={0.22} />
-          </mesh>
-          {/* Bright fresh-cut saw sheen on both gap faces */}
-          <mesh position={[rx, 0.22, gapZ - gapWidth * 0.5]}>
-            <boxGeometry args={[0.1, 0.14, 0.012]} />
-            <meshStandardMaterial color="#f8fafc" metalness={0.94} roughness={0.12} />
-          </mesh>
-          <mesh position={[rx, 0.22, gapZ + gapWidth * 0.5]}>
-            <boxGeometry args={[0.1, 0.14, 0.012]} />
-            <meshStandardMaterial color="#f8fafc" metalness={0.94} roughness={0.12} />
-          </mesh>
+          {geometries.railB && gapZ !== null && (
+            <>
+              <mesh geometry={geometries.railB.geo} position={[rx, 0.145, geometries.railB.cz]} castShadow receiveShadow>
+                <meshStandardMaterial color={railColor} metalness={0.82} roughness={0.22} />
+              </mesh>
+              <mesh position={[rx, 0.22, gapZ - gapWidth * 0.5]}>
+                <boxGeometry args={[0.1, 0.14, 0.012]} />
+                <meshStandardMaterial color="#f8fafc" metalness={0.94} roughness={0.12} />
+              </mesh>
+              <mesh position={[rx, 0.22, gapZ + gapWidth * 0.5]}>
+                <boxGeometry args={[0.1, 0.14, 0.012]} />
+                <meshStandardMaterial color="#f8fafc" metalness={0.94} roughness={0.12} />
+              </mesh>
+            </>
+          )}
         </React.Fragment>
       ))}
 
       {/* Unbolted Joint Fishplate resting beside Left Gap as Saw Evidence */}
-      <mesh position={[-0.94, 0.16, gapZ]} rotation={[0.05, 0.22, 0]} castShadow>
-        <boxGeometry args={[0.06, 0.09, 0.44]} />
-        <meshStandardMaterial color="#475569" metalness={0.82} roughness={0.35} />
-      </mesh>
+      {gapZ !== null && (
+        <mesh position={[-0.94, 0.16, gapZ]} rotation={[0.05, 0.22, 0]} castShadow>
+          <boxGeometry args={[0.06, 0.09, 0.44]} />
+          <meshStandardMaterial color="#475569" metalness={0.82} roughness={0.35} />
+        </mesh>
+      )}
 
       {/* Siding Turnout Rails + Switch Stand Lever at z=54.5 */}
       <mesh geometry={geometries.sidingL} castShadow>
@@ -772,7 +877,7 @@ export const Atmosphere360Extras: React.FC<{ frame: number; fps: number }> = ({ 
       const r = 82 + hash1d(i * 11) * 26;
       out.push({
         x: Math.cos(ang) * r,
-        y: 34 + hash1d(i * 7) * 12,
+        y: 56 + hash1d(i * 7) * 14,
         z: Math.sin(ang) * r,
         sx: 3.5 + hash1d(i * 13) * 3.5,
         rot: ang,

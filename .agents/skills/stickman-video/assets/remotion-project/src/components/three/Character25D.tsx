@@ -7,6 +7,8 @@ export type Character25DPreset =
   | "boss_gold"
   | "tycoon_tophat"
   | "rival_captain"
+  | "bandit"
+  | "sheriff"
   | "citizen"
   | "custom";
 
@@ -16,13 +18,22 @@ export type Character25DStance =
   | "lean_inspect"
   | "sit_dangle"
   | "sit_lounge"
+  | "sit_coach"
   | "walk_a"
   | "walk_b"
+  | "run_cycle"
   | "point_angry"
   | "hold_newspaper"
   | "hold_teacup"
   | "hold_sign"
   | "hold_money"
+  | "hold_gold_bag"
+  | "hold_telegram"
+  | "tap_morse"
+  | "laugh_bounce"
+  | "pull_lever"
+  | "panic_tremble"
+  | "startle_recoil"
   | "shrug";
 
 export type Character25DEyeStyle =
@@ -153,26 +164,68 @@ function drawCharacterFrame(
 
   const cx = CANVAS_W * 0.5;
   const isCrouch = props.stance === "crouch_saw";
-  const isLean = props.stance === "lean_inspect";
-  const isSit = props.stance === "sit_dangle" || props.stance === "sit_lounge";
+  const isLean = props.stance === "lean_inspect" || props.stance === "tap_morse";
+  const isSit = props.stance === "sit_dangle" || props.stance === "sit_lounge" || props.stance === "sit_coach";
+  const isRun = props.stance === "run_cycle";
+  const isLaugh = props.stance === "laugh_bounce";
+  const isPull = props.stance === "pull_lever";
+  const isPanic = props.stance === "panic_tremble";
+  const isStartle = props.stance === "startle_recoil";
 
-  const torsoOffsetY = (isCrouch ? 120 : isLean ? 55 : isSit ? 60 : 0) + breath;
-  const torsoTilt = isCrouch ? -0.24 : isLean ? 0.16 : isSit ? -0.06 : 0;
-  const headCenterX = cx + (isCrouch ? 36 : isLean ? -12 : 0);
+  const runCycle = timeSec * 12.0;
+  const runBob = isRun ? -Math.abs(Math.sin(runCycle)) * 28 : 0;
+  const laughBob = isLaugh ? -Math.abs(Math.sin(timeSec * 14.0)) * 22 : 0;
+  const panicShakeX = isPanic ? Math.sin(timeSec * 36.0) * 8 : 0;
+  const pullLean = isPull ? -0.22 - Math.sin(timeSec * 5.0) * 0.08 : 0;
+  const idleMicro = Math.sin(timeSec * 3.4) * 5;
+
+  const torsoOffsetY =
+    (isCrouch ? 120 : isLean ? 55 : isSit ? 68 : isPull ? 32 : 0) + breath + runBob + laughBob;
+  const torsoTilt = isCrouch
+    ? -0.24
+    : isLean
+      ? 0.16
+      : isRun
+        ? 0.22
+        : isStartle
+          ? -0.18
+          : isPull
+            ? pullLean
+            : isSit
+              ? -0.04
+              : 0;
+  const headCenterX = cx + panicShakeX + (isCrouch ? 36 : isRun ? 24 : isLean ? -12 : isPull ? -24 : 0);
   const headCenterY = 308 + torsoOffsetY * 0.85;
   const headR = 136;
 
   // 1. LEGS (anchored cleanly around ground y = 960 when standing)
   const hipY = 678 + torsoOffsetY;
-  const hipX = cx + (isCrouch ? -18 : 0);
+  const hipX = cx + panicShakeX + (isCrouch ? -18 : 0);
   if (isCrouch) {
     drawLimbCurve(ctx, hipX - 24, hipY, hipX - 75, hipY + 75, hipX - 18, 955, 17);
     drawLimbCurve(ctx, hipX + 20, hipY, hipX - 25, hipY + 95, hipX + 52, 955, 17);
+  } else if (isRun) {
+    const stride = Math.sin(runCycle);
+    const kneeA = Math.max(0, -stride) * 42;
+    const kneeB = Math.max(0, stride) * 42;
+    drawLimbCurve(ctx, hipX - 18, hipY, hipX - stride * 70, hipY + 125 - kneeA, hipX - stride * 125, 945 - kneeA, 17);
+    drawLimbCurve(ctx, hipX + 18, hipY, hipX + stride * 70, hipY + 125 - kneeB, hipX + stride * 125, 945 - kneeB, 17);
+  } else if (props.stance === "sit_coach") {
+    // Seated forward-bent legs resting on coach floor
+    drawLimbCurve(ctx, hipX - 24, hipY, hipX - 68, hipY + 18, hipX - 62, 920, 16);
+    drawLimbCurve(ctx, hipX + 24, hipY, hipX + 68, hipY + 18, hipX + 62, 920, 16);
   } else if (props.stance === "sit_dangle") {
     const swingA = Math.sin(timeSec * 3.1) * 26;
     const swingB = Math.sin(timeSec * 3.1 + Math.PI) * 26;
     drawLimbCurve(ctx, hipX - 24, hipY, hipX - 20, hipY + 120, hipX - 18 + swingA, 945, 16);
     drawLimbCurve(ctx, hipX + 24, hipY, hipX + 26, hipY + 120, hipX + 24 + swingB, 945, 16);
+  } else if (isPanic) {
+    const kw = Math.sin(timeSec * 32.0) * 20;
+    drawLimbCurve(ctx, hipX - 24, hipY, hipX - 58 + kw, hipY + 135, hipX - 64, 955, 17);
+    drawLimbCurve(ctx, hipX + 24, hipY, hipX + 58 - kw, hipY + 135, hipX + 66, 955, 17);
+  } else if (isPull) {
+    drawLimbCurve(ctx, hipX - 24, hipY, hipX - 75, hipY + 125, hipX - 96, 955, 17);
+    drawLimbCurve(ctx, hipX + 24, hipY, hipX + 18, hipY + 130, hipX + 54, 955, 17);
   } else if (props.stance === "walk_a") {
     drawLimbCurve(ctx, hipX - 20, hipY, hipX - 58, hipY + 135, hipX - 92, 952, 17);
     drawLimbCurve(ctx, hipX + 20, hipY, hipX + 54, hipY + 130, hipX + 94, 955, 17);
@@ -202,7 +255,11 @@ function drawCharacterFrame(
           ? "#5b3b75"
           : props.preset === "rival_captain"
             ? "#1e3a8a"
-            : "#6b543c");
+            : props.preset === "bandit"
+              ? "#374151"
+              : props.preset === "sheriff"
+                ? "#92400e"
+                : "#6b543c");
 
   drawRoundedCapsule(ctx, localCx, topY, botY, 152, 178);
   const torsoGrad = ctx.createLinearGradient(-85, 0, 85, 0);
@@ -309,6 +366,55 @@ function drawCharacterFrame(
       ctx.arc(26, by, 6, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (props.preset === "bandit") {
+    // Crimson outlaw neckerchief + diagonal cartridge bandolier
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(-78, topY + 24);
+    ctx.lineTo(78, botY - 22);
+    ctx.stroke();
+    ctx.fillStyle = "#facc15";
+    for (let k = -2; k <= 2; k++) {
+      ctx.fillRect(k * 22 - 4, k * 24 - 6, 8, 16);
+    }
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.moveTo(-46, topY - 4);
+    ctx.lineTo(46, topY - 4);
+    ctx.lineTo(0, topY + 62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  } else if (props.preset === "sheriff") {
+    // Tan shirt collar + black string tie + gleaming 6-point gold Sheriff star badge
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.moveTo(-36, topY);
+    ctx.lineTo(36, topY);
+    ctx.lineTo(0, topY + 64);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let p = 0; p < 12; p++) {
+      const ang = (p / 12) * Math.PI * 2 - Math.PI / 2;
+      const rad = p % 2 === 0 ? 28 : 13;
+      const sx = -36 + Math.cos(ang) * rad;
+      const sy = -18 + Math.sin(ang) * rad;
+      if (p === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
   ctx.restore();
 
@@ -435,12 +541,130 @@ function drawCharacterFrame(
     ctx.font = "900 30px Georgia, serif";
     ctx.fillText("$", 0, 11);
     ctx.restore();
+  } else if (props.stance === "hold_gold_bag") {
+    drawLimbCurve(ctx, shL, shY, cx - 102, shY + 58, cx - 32, shY + 106, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 102, shY + 58, cx + 38, shY + 106, 14, 10);
+    ctx.save();
+    // Plump gold burlap money sack in hands
+    ctx.fillStyle = "#d97706";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.ellipse(cx + 4, shY + 148, 72, 66, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Sack top ruffle + rope tie
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, shY + 86);
+    ctx.lineTo(cx - 42, shY + 52);
+    ctx.lineTo(cx + 48, shY + 52);
+    ctx.lineTo(cx + 32, shY + 86);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(cx - 32, shY + 80, 72, 14);
+    ctx.strokeRect(cx - 32, shY + 80, 72, 14);
+    ctx.fillStyle = "#fef3c7";
+    ctx.textAlign = "center";
+    ctx.font = "900 32px Georgia, serif";
+    ctx.fillText(props.propLabel || "$GOLD", cx + 4, shY + 160);
+    ctx.restore();
+  } else if (props.stance === "hold_telegram") {
+    drawLimbCurve(ctx, shL, shY, cx - 108, shY + 62, cx - 72, shY + 132, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 118, shY + 26, cx + 154, shY - 38, 14, 10);
+    ctx.save();
+    ctx.translate(cx + 162, shY - 58);
+    ctx.rotate(-0.12);
+    ctx.fillStyle = "#fef08a";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 7;
+    ctx.fillRect(-72, -52, 144, 104);
+    ctx.strokeRect(-72, -52, 144, 104);
+    ctx.fillStyle = "#b91c1c";
+    ctx.textAlign = "center";
+    ctx.font = "900 22px Georgia, serif";
+    ctx.fillText("TELEGRAM", 0, -18);
+    ctx.fillStyle = INK;
+    ctx.font = "900 26px Georgia, serif";
+    ctx.fillText(props.propLabel || "STOP!", 0, 22);
+    ctx.restore();
+  } else if (isRun) {
+    const armSw = Math.sin(runCycle) * 78;
+    drawLimbCurve(ctx, shL, shY, cx - 110, shY + 42, cx - 55 + armSw * 0.5, shY + 95, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 110, shY + 42, cx + 55 - armSw * 0.5, shY + 95, 14, 10);
+    // Swinging gold sack while sprinting!
+    ctx.save();
+    ctx.translate(cx + 42 - armSw * 0.3, shY + 128);
+    ctx.rotate(Math.sin(runCycle) * 0.18);
+    ctx.fillStyle = "#d97706";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 56, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fef3c7";
+    ctx.textAlign = "center";
+    ctx.font = "900 24px Georgia, serif";
+    ctx.fillText("$GOLD", 0, 9);
+    ctx.restore();
+  } else if (isLaugh) {
+    const bagBob = Math.sin(timeSec * 14.0) * 18;
+    drawLimbCurve(ctx, shL, shY, cx - 115, shY + 55, cx - 42, shY + 96 + bagBob, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 115, shY + 55, cx + 44, shY + 96 + bagBob, 14, 10);
+    ctx.save();
+    ctx.fillStyle = "#d97706";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.ellipse(cx + 4, shY + 142 + bagBob, 68, 62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fef3c7";
+    ctx.textAlign = "center";
+    ctx.font = "900 30px Georgia, serif";
+    ctx.fillText("$GOLD", cx + 4, shY + 153 + bagBob);
+    ctx.restore();
+  } else if (props.stance === "tap_morse") {
+    const tapY = Math.sin(timeSec * 24.0) * 22;
+    drawLimbCurve(ctx, shL, shY, cx - 102, shY + 58, cx - 64, shY + 115, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 116, shY + 38, cx + 142, shY + 74 + tapY, 14, 11);
+  } else if (props.stance === "pull_lever") {
+    const pullWave = Math.sin(timeSec * 5.0) * 26;
+    drawLimbCurve(ctx, shL, shY, cx - 62, shY + 35, cx + 74 + pullWave, shY + 46, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 62, shY + 25, cx + 104 + pullWave, shY + 32, 14, 10);
+    // Steel mechanical lever shaft in hands
+    ctx.save();
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 12;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx + 96 + pullWave, shY - 24);
+    ctx.lineTo(cx + 128, 945);
+    ctx.stroke();
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(cx + 96 + pullWave, shY - 24, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (isPanic) {
+    const wave = Math.sin(timeSec * 28.0) * 16;
+    drawLimbCurve(ctx, shL, shY, cx - 128, shY + 20, cx - 148, shY - 58 + wave, 14, 11);
+    drawLimbCurve(ctx, shR, shY, cx + 128, shY + 20, cx + 148, shY - 58 - wave, 14, 11);
+  } else if (isStartle) {
+    drawLimbCurve(ctx, shL, shY, cx - 122, shY + 38, cx - 140, shY - 22, 14, 11);
+    drawLimbCurve(ctx, shR, shY, cx + 122, shY + 38, cx + 140, shY - 22, 14, 11);
+  } else if (props.stance === "sit_coach") {
+    drawLimbCurve(ctx, shL, shY, cx - 102, shY + 52, cx - 55, shY + 86 + idleMicro, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 102, shY + 52, cx + 55, shY + 86 - idleMicro, 14, 10);
   } else if (props.stance === "shrug") {
-    drawLimbCurve(ctx, shL, shY, cx - 110, shY + 55, cx - 138, shY - 12, 14, 11);
-    drawLimbCurve(ctx, shR, shY, cx + 110, shY + 55, cx + 138, shY - 12, 14, 11);
+    drawLimbCurve(ctx, shL, shY, cx - 110, shY + 55, cx - 138, shY - 12 + idleMicro, 14, 11);
+    drawLimbCurve(ctx, shR, shY, cx + 110, shY + 55, cx + 138, shY - 12 - idleMicro, 14, 11);
   } else {
-    drawLimbCurve(ctx, shL, shY, cx - 112, shY + 68, cx - 72, shY + 138, 14, 10);
-    drawLimbCurve(ctx, shR, shY, cx + 112, shY + 68, cx + 72, shY + 138, 14, 10);
+    drawLimbCurve(ctx, shL, shY, cx - 112, shY + 68, cx - 72, shY + 138 + idleMicro, 14, 10);
+    drawLimbCurve(ctx, shR, shY, cx + 112, shY + 68, cx + 72, shY + 138 - idleMicro, 14, 10);
     if (props.preset === "boss_gold") {
       // Wooden walking cane held by left/right hand
       ctx.save();
@@ -529,6 +753,19 @@ function drawCharacterFrame(
   ctx.restore();
 
   // 5. EXPRESSIVE 2D FACE (Eyes, Brows, Mouth, Sweat)
+  if (props.preset === "bandit") {
+    // Sleek black outlaw domino eye mask behind expressive eyes
+    ctx.save();
+    ctx.fillStyle = "#111827";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(headCenterX - 96, headCenterY - 40, 192, 56, 26);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   const lookX = Math.max(-8, Math.min(8, props.eyeLook[0] * 8));
   const lookY = Math.max(-6, Math.min(6, props.eyeLook[1] * 6));
   const blinkCycle = timeSec % 3.1;
@@ -797,6 +1034,58 @@ function drawCharacterFrame(
     ctx.beginPath();
     ctx.arc(headCenterX, hy - 16, 14, 0, Math.PI * 2);
     ctx.fill();
+  } else if (props.preset === "bandit") {
+    // Outlaw dark felt cowboy hat with crimson ribbon (pops up slightly when panicking!)
+    const hatLift = isPanic ? -16 - Math.abs(Math.sin(timeSec * 24)) * 12 : 0;
+    const hy = headCenterY - 98 + hatLift;
+    ctx.fillStyle = "#1f2937";
+    ctx.beginPath();
+    ctx.ellipse(headCenterX, hy + 8, 168, 26, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(headCenterX - 88, hy + 2);
+    ctx.lineTo(headCenterX - 66, hy - 94);
+    ctx.quadraticCurveTo(headCenterX, hy - 68, headCenterX + 66, hy - 94);
+    ctx.lineTo(headCenterX + 88, hy + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(headCenterX - 84, hy - 20, 168, 20);
+  } else if (props.preset === "sheriff") {
+    // Handlebar sheriff mustache right under eyes
+    ctx.save();
+    ctx.fillStyle = "#451a03";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(headCenterX, headCenterY + 26);
+    ctx.quadraticCurveTo(headCenterX - 44, headCenterY + 12, headCenterX - 64, headCenterY + 42);
+    ctx.quadraticCurveTo(headCenterX - 30, headCenterY + 48, headCenterX, headCenterY + 34);
+    ctx.quadraticCurveTo(headCenterX + 30, headCenterY + 48, headCenterX + 64, headCenterY + 42);
+    ctx.quadraticCurveTo(headCenterX + 44, headCenterY + 12, headCenterX, headCenterY + 26);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Tan Stetson Sheriff Cowboy Hat with gold cord
+    const hy = headCenterY - 100;
+    ctx.fillStyle = "#b45309";
+    ctx.beginPath();
+    ctx.ellipse(headCenterX, hy + 8, 174, 28, 0.02, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(headCenterX - 90, hy + 2);
+    ctx.lineTo(headCenterX - 70, hy - 96);
+    ctx.quadraticCurveTo(headCenterX, hy - 72, headCenterX + 70, hy - 96);
+    ctx.lineTo(headCenterX + 90, hy + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(headCenterX - 86, hy - 20, 172, 18);
   } else if (props.preset === "citizen") {
     const hy = headCenterY - 102;
     ctx.fillStyle = props.hatColor ?? "#a16207";
@@ -944,7 +1233,7 @@ export const Character25D: React.FC<Character25DProps> = ({
         <planeGeometry args={[planeW, planeH]} />
         <meshStandardMaterial
           map={texture}
-          transparent
+          transparent={false}
           alphaTest={0.45}
           side={THREE.DoubleSide}
           roughness={0.85}

@@ -363,7 +363,8 @@ def build_brake_sparks_cluster(mats, col, parent_obj):
 def _make_sign_mat(name, img_filename):
     if name in bpy.data.materials:
         return bpy.data.materials[name]
-    tex_path = os.path.join(r"D:\Moreyarteaa\siliditahu-studio\assets\char_textures", img_filename)
+    studio_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+    tex_path = os.path.join(studio_root, "assets", "char_textures", img_filename)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree

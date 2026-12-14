@@ -2,10 +2,12 @@ import bpy
 import math
 import os
 import json
+import shutil
 from mathutils import Euler
 
-PBR_MANIFEST = r"D:\Moreyarteaa\siliditahu-studio\assets\pbr\manifest.json"
-BLENDER_EXE = r"D:\Blender 5.3\blender.exe"
+STUDIO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+PBR_MANIFEST = os.path.join(STUDIO_ROOT, "assets", "pbr", "manifest.json")
+BLENDER_EXE = os.environ.get("BLENDER_EXE") or shutil.which("blender") or "blender"
 
 
 def load_manifest():

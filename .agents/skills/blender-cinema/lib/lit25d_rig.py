@@ -5,7 +5,8 @@ import os
 from mathutils import Vector, Euler
 from eevee53_lookdev import link_obj, make_bsdf_mat
 
-TEX_CACHE_DIR = r"D:\Moreyarteaa\siliditahu-studio\assets\char_textures"
+STUDIO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+TEX_CACHE_DIR = os.path.join(STUDIO_ROOT, "assets", "char_textures")
 ALL_EXPRESSIONS = [
     "smirk", "laugh_open", "focused_sprint", "strain_pull", "panic_duck",
     "shocked_wide", "reading_squint", "shout_command", "defeated_dizzy", "blink"

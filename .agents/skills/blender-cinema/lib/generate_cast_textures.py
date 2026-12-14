@@ -2,7 +2,8 @@ import os
 import math
 from PIL import Image, ImageDraw, ImageFont
 
-OUT_DIR = r"D:\Moreyarteaa\siliditahu-studio\assets\char_textures"
+STUDIO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+OUT_DIR = os.path.join(STUDIO_ROOT, "assets", "char_textures")
 os.makedirs(OUT_DIR, exist_ok=True)
 INK = (18, 16, 15, 255)
 SKIN = (242, 236, 226, 255)

@@ -32,7 +32,7 @@ Sebelum menyentuh render, tuliskan secara eksplisit daftar `TARGET_SHOTS` (misal
 ### Langkah 2 — Uji Visual *Probe* Cepat (2–6 Frame, 10–25 Detik)
 **WAJIB** render *probe* `540×960` (8–10 sample) pada frame tepat di momen masalah sebelum menyalakan render HD:
 ```powershell
-$env:TEMP='D:\Moreyarteaa\siliditahu-studio\.tmp'
+$env:TEMP = Join-Path (Get-Location) '.tmp'
 $env:TMP=$env:TEMP; $env:TMPDIR=$env:TEMP
 # Render 2-6 frame spesifik ke lookdev/_probe_patch/ lalu gabung hstack/vstack via ffmpeg
 # WAJIB inspeksi lookdev/probe_patch.jpg menggunakan tool read_file!
@@ -48,7 +48,7 @@ foreach ($s in $targets) {
     Remove-Item "frames\$s" -Recurse -Force -ErrorAction SilentlyContinue
 }
 $targetCsv = $targets -join ','
-& 'D:\Blender 5.3\blender.exe' -b --python-exit-code 1 --python render_runner.py -- --render $targetCsv
+& $blenderExe -b --python-exit-code 1 --python render_runner.py -- --render $targetCsv
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 python verify_gates.py w5
 ```

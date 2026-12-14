@@ -26,8 +26,8 @@ __pycache__/
 /output/
 /analysis/
 /moriarty/
+/scripts/
 /style-library/evidence/
-/scripts/prabowo_joget_blender/
 *.blend
 *.blend1
 

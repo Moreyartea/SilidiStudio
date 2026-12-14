@@ -3,11 +3,11 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
-import { getMouthOpenness } from "../MouthSync";
+import { getDiscreteMouthState, getMouthOpenness } from "../MouthSync";
 import { getEpisodeStageComponent } from "../../episodes/registry";
 import type { BuiltScene } from "../../types/scene";
 
-const AUDIO_OFFSET_FRAMES = 3;
+const AUDIO_OFFSET_FRAMES = 1;
 
 /**
  * Blocks Remotion's initial screenshot on fresh WebGL tabs until shaders compile and 2 RAF ticks flush,
@@ -86,6 +86,15 @@ export const Continuous3DWorld: React.FC<Continuous3DWorldProps> = ({
   const localSec = localFrame / Math.max(1, fps);
   const audioSec = Math.max(0, (localFrame - AUDIO_OFFSET_FRAMES) / Math.max(1, fps));
   const mouthOpen = activeScene ? getMouthOpenness(activeScene.words, audioSec) : 0;
+  const discreteMouth = activeScene
+    ? getDiscreteMouthState({
+        words: activeScene.words,
+        voiceRms30Hz: activeScene.voiceRms30Hz,
+        frame: localFrame,
+        fps,
+        audioOffsetFrames: AUDIO_OFFSET_FRAMES,
+      }).shape
+    : "closed";
 
   if (!StageComp || !activeScene) {
     return null;
@@ -117,6 +126,8 @@ export const Continuous3DWorld: React.FC<Continuous3DWorldProps> = ({
           localFrame={localFrame}
           localSec={localSec}
           mouthOpen={mouthOpen}
+          discreteMouth={discreteMouth}
+          voiceRms30Hz={activeScene.voiceRms30Hz}
           sceneStarts={sceneStarts}
         />
         <ThreeReadinessBarrier />

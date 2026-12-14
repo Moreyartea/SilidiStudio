@@ -15,9 +15,12 @@
 - **World-Building 360° & Hero Assets Blender 5.3:**
   - Kit prosedural `World360Kit` & `World360FullComponents` (`TerrainHeightfield360` *Dual-LOD*, `CanyonRiverWater3D`, `DesertDetails360` *InstancedMesh*, `RailTrackSystemFull` I-beam + *tie-plate* + *spikes* + *turnout*, `Atmosphere360Extras`, `FieldWorkstationDetailed3D`, `SoftSmokePlume3D`).
   - **11 Model Hero `.glb` siap pakai** di `.agents/skills/stickman-video/assets/remotion-project/public/models/` plus integrasi langsung **Blender 5.3 MCP** dan CLI [blender-export.ps1](./.agents/skills/stickman-video/scripts/blender-export.ps1).
-- **Audio TTS, Alignment, SFX Prosedural & QA Otomatis:**
+- **Audio TTS, Tata Suara 3-Tier, Alignment & QA Otomatis:**
   - TTS *all-or-nothing* **Gemini TTS (`google-genai`, 5 suara prebuilt)** + fallback otomatis **Edge-TTS (`id-ID-ArdiNeural` / `en-US-GuyNeural`)** + impor rekaman mentah (`import-raw-audio.ps1`).
-  - **Generator SFX & BGM 44.1kHz prosedural v15** (`generate-sfx.ts`), caption `clean_outline` `Montserrat 900` 1–2 kata atau karaoke `box`, normalisasi FFmpeg **-14.0 LUFS** (`loudnorm.ps1`), dan `qa.ps1 --watch` (*blackdetect* + contact sheet `*_watch_grid.jpg`).
+  - **Arsitektur Tata Suara 3-Tier (`cinematic-sound-and-motion`):** *(1) Human Vocal Foley* via Gemini TTS (napas terengah-engah, *gasp*, helaan napas), *(2) Real Field-Recorded CC0 SFX* otomatis lewat [sfx_cc0_fetcher.py](./.agents/skills/cinematic-sound-and-motion/scripts/sfx_cc0_fetcher.py) (63 paket UCS `SSE_Library_*` FLAC CC0 di Internet Archive + Wikimedia Commons + Freesound CC0, cache standar `48 kHz WAV` di `assets/sfx_cc0/`), dan *(3) Procedural DSP* khusus nada elektronik.
+  - **Dinamika Mikro Dunia Hidup & Koreografi Kamera (`living_dynamics.py`):** Hujan/presipitasi jatuh kontinyu 3 lapis (*seamless dual-tile*), titik dua jam digital berdetak `1 Hz`, LED CCTV berkedip, sapuan lampu kendaraan luar sinkron Doppler, pola kamera *3-Beat Spatial Pull-Back → Sweep → Push-In*, dan **Transisi Bermotivasi** (`MotivatedBlackDipOverlay`: `dipInFrames`, `dipOutFrames`, `flickerOutFrames`) di `StickmanVideo.tsx`.
+  - **Standar Studio Permanen (`.agents/rules/`):** `comic-prop-detailing.md` (anti-Roblox *bevel*, rak berongga 3D, perangkat berlayar 1 sisi, opasitas baju `alpha=255`, artikulasi multi-sendi, kronologi diegetik), `cinematic-craft-and-audio.md` (tata suara 3-tier, dinamika mikro, *pull-back* kamera, transisi bermotivasi), `surgical-video-revision.md` (revisi bedah selektif tanpa render ulang penuh), dan `video-output-mapping.md` (retensi otomatis `max_keep=2`).
+  - Caption `clean_outline` `Montserrat 900` 1–2 kata dengan *Reels 2026 Safe-Zone* (`captionBottomPct`, `captionMaxWidthPx`, `captionLeftPct`), normalisasi FFmpeg **-14.0 LUFS** (`loudnorm.ps1`), dan `qa.ps1 --watch` (*blackdetect* + contact sheet `*_watch_grid.jpg`).
 
 ---
 
@@ -25,21 +28,23 @@
 
 ```text
 siliditahu-studio/
-├── .agents/skills/
-│   ├── stickman-video/              # Core audio/alignment/caption/render/QA skill & engine
-│   │   ├── scripts/                 # tts, align, build-scenes, render, loudnorm, qa, blender-export
-│   │   ├── references/              # scene-schema, shot-director, voice-tags, qa-checklist
-│   │   └── assets/remotion-project/
-│   │       ├── public/
-│   │       │   ├── models/          # 11 Hero GLB Blender 5.3 (tunnel, locomotive, coach, station, ...)
-│   │       │   └── scenes*.json     # Contoh & template episode (2D, AI series, 360 World Tour)
-│   │       └── src/
-│   │           ├── components/      # Caption, CameraRig, Character25D, three/PostEffects3D, world360/
-│   │           ├── episodes/        # Panggung Continuous 3D terdaftar di registry.tsx
-│   │           ├── pipeline/        # tts, align, build-props, generate-sfx, render-cli, loudnorm, qa
-│   │           └── skins/           # Skin modular (lidi, detektif, brutal, glass, rick_3d, vox_doc)
-│   ├── lidi-3d/                     # Skill penyutradaraan 3D 360°, aturan Blender & ANGLE WebGL
-│   └── blender-cinema/              # Skill & library Python V2 Blender 5.3 EEVEE Cinema (lib/)
+├── .agents/
+│   ├── rules/                       # Guardrail permanen (comic-prop-detailing, cinematic-craft-and-audio, surgical-video-revision, video-output-mapping)
+│   └── skills/
+│       ├── stickman-video/          # Core audio/alignment/caption/render/QA skill & Remotion 4 engine
+│       │   ├── scripts/             # tts, align, build-scenes, render, loudnorm, qa, blender-export
+│       │   ├── references/          # scene-schema, shot-director, voice-tags, qa-checklist
+│       │   └── assets/remotion-project/
+│       │       ├── public/models/   # 11 Hero GLB Blender 5.3
+│       │       └── src/             # StickmanVideo (dip/flicker transitions), Caption (safe-zone), Character25D, Three.js 360°, pipeline/
+│       ├── blender-cinema/          # Skill & library Python V2 Blender 5.3 EEVEE Cinema (lib/)
+│       ├── cinematic-sound-and-motion/  # Tata suara 3-tier (scripts/sfx_cc0_fetcher.py) & dinamika mikro + kamera pull-back (scripts/living_dynamics.py)
+│       ├── comic-prop-detailing/    # Resep detail komik, bevel anti-Roblox, layar 1 sisi, opasitas & artikulasi rig
+│       ├── surgical-video-revision/ # SOP revisi bedah selektif (incremental patching)
+│       ├── shot-director/           # Penyutradaraan kamera & shot list sinematik
+│       ├── lidi-3d/                 # Skill penyutradaraan 3D 360°, aturan Blender & ANGLE WebGL
+│       └── threejs-*/               # Paket referensi lengkap Three.js (fundamentals, materials, lighting, shaders, R3F, postprocessing)
+├── style-library/                   # Panduan gaya visual, kamera, ritme & narasi studio
 ├── .env.example                     # Template environment variable (salin menjadi .env)
 └── README.md
 ```

@@ -45,8 +45,10 @@ Dokumen ini menjadi standar baku produksi visual agar hasil render `lidi-3d` men
    - Menghemat memori WebGL, mengeliminasi reload `.glb` antar-scene, dan memungkinkan kamera terbang mulus antar babak atau *cross-dissolve* tanpa jeda.
 2. **Storytelling Diegetik (Zero Clutter):**
    - Sampaikan informasi waktu, suhu, berita, dan aturan lewat objek 3D nyata di adegan (kalender 1880, termometer, koran, jangka sorong, spanduk) — jangan tempelkan badge UI/kartu 2D di sudut atas bila memakai gaya sinematik penuh.
-3. **Caption `clean_outline`:**
-   - Tampilkan 1–2 kata tebal (`Montserrat 900`) berwarna putih dengan stroke hitam tebal (`paintOrder: stroke fill`, `gap` horizontal cukup agar stroke tidak menyatu) di `bottom: 19%` tanpa kotak background gelap, dan set `meta.scene_pad_sec: 0.0` agar ritme narasi padat tanpa jeda mati.
+3. **Caption `clean_outline` (Pixel-Locked 4/4 Empirical `style-library/RULE.md`):**
+   - Tampilkan 1–2 kata *sentence-case* (`Montserrat 900`, `fontSize: 66` @ 1080p → cap-height `~52px`) berwarna putih dengan stroke hitam **`8px`** (`paintOrder: stroke fill`, pop scale `<= 1.08`) di **`bottom: 27.7%`** (`Y_center ≈ 70.5%`) tanpa kotak background gelap, sinkron `±1 frame` terhadap VO, dan `meta.scene_pad_sec: 0.0` agar ritme narasi padat (*zero dead air `<= 380ms`*).
+4. **Guard `RadialBlurEffect` & Transisi `short_dissolve`:**
+   - Gunakan `ShotDirector3D.tsx` + `short_dissolve` `5–9f` (`8–9f` wajib di transisi *"You see..."*) sebagai transisi utama. `RadialBlurEffect` **dilarang** di pan/truck/orbit dan hanya aktif pada `shotPreset === "fpv_hyper_flythrough"` (`<= 24f`).
 
 ---
 

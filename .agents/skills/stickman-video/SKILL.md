@@ -12,7 +12,7 @@ description: >-
 
 # Stickman Video Creator
 
-Mengubah satu kalimat topik atau naskah menjadi video animasi stickman bergaya *modern explainer* sinematik penuh warna: mesin kamera 2.5D virtual (`CameraRig` dengan multi-shot, POV, real-time tracking, *handheld*, *impact shake*, *DOF rack focus*, dan 4-plane parallax), layout 3-zona untuk 9:16, latar berlapis ber-overscan, *motion juice* karakter & kartu, 14+ SFX prosedural 44.1kHz + *Auto-Transition SFX* + BGM lembut, 7 preset VFX deterministik (`VfxLayer`), narasi AI (Gemini TTS + Edge-TTS fallback), caption karaoke per kata, dan render MP4 siap unggah.
+Mengubah satu kalimat topik atau naskah menjadi video animasi stickman bergaya *modern explainer* sinematik penuh warna: mesin kamera 2.5D virtual (`CameraRig`), 3D `ShotDirector3D` + `LightingPresets3D` + `Character25D` Lit 3-zone (`style-library/RULE.md` v2.0), layout 3-zona untuk 9:16, 97+ SFX prosedural 44.1kHz (dengan dukungan hybrid real foley `assets/sfx_real/`) + BGM lembut, narasi AI (Gemini TTS + Edge-TTS fallback) dengan mastering ketat `-14.0 LUFS / LRA 1.8–3.5 LU`, caption `clean_outline` pixel-locked (`bottom: 27.7%`, glif `52px`, sync `±1f`), dan 28-point visual QA otomatis (`webapp-testing`).
 
 ## Use This Skill When
 

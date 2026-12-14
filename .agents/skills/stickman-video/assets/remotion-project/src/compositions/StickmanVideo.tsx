@@ -1,19 +1,163 @@
 import React, { useMemo } from "react";
 import { Audio } from "@remotion/media";
-import { AbsoluteFill, OffthreadVideo, Sequence, staticFile, useVideoConfig } from "remotion";
+import { AbsoluteFill, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { CaptionOverlay } from "../components/Caption";
 import { Continuous3DWorld } from "../components/three/Continuous3DWorld";
 import { getSkinConfig } from "../skins";
 import type { VideoProps } from "../types/scene";
 import { AUDIO_OFFSET_FRAMES, SceneView } from "./Scene";
 
+const TitleCardOverlay: React.FC<{ text: string; subtitle?: string; durationFrames: number; topPct?: number }> = ({
+  text,
+  subtitle,
+  durationFrames,
+  topPct = 10,
+}) => {
+  const frame = useCurrentFrame();
+  const op = interpolate(
+    frame,
+    [0, 10, Math.max(12, durationFrames - 12), durationFrames],
+    [0, 1, 1, 0],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
+  );
+  return (
+    <div
+      style={{
+        position: "absolute",
+        top: `${topPct}%`,
+        left: "50%",
+        transform: "translateX(-50%)",
+        width: "88%",
+        textAlign: "center",
+        opacity: op,
+        pointerEvents: "none",
+      }}
+    >
+      <div
+        style={{
+          fontSize: 42,
+          fontWeight: 900,
+          letterSpacing: "0.18em",
+          color: "#f8fafc",
+          textShadow: "0 4px 20px rgba(0,0,0,0.95), 0 0 28px rgba(56,189,248,0.35)",
+        }}
+      >
+        {text}
+      </div>
+      {subtitle ? (
+        <div
+          style={{
+            marginTop: 8,
+            fontSize: 20,
+            fontWeight: 700,
+            letterSpacing: "0.26em",
+            color: "#94a3b8",
+            textShadow: "0 2px 10px rgba(0,0,0,0.95)",
+          }}
+        >
+          {subtitle}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const EndStampOverlay: React.FC<{ text: string; durationFrames: number }> = ({ text, durationFrames }) => {
+  const frame = useCurrentFrame();
+  const op = interpolate(frame, [0, 10, Math.max(12, durationFrames - 4), durationFrames], [0, 1, 1, 0.92], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  return (
+    <div
+      style={{
+        position: "absolute",
+        top: "44%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        opacity: op,
+        textAlign: "center",
+        pointerEvents: "none",
+      }}
+    >
+      <div
+        style={{
+          fontSize: 54,
+          fontWeight: 900,
+          letterSpacing: "0.22em",
+          color: "#fbbf24",
+          textShadow: "0 0 28px rgba(251,191,36,0.45), 0 4px 12px rgba(0,0,0,0.95)",
+        }}
+      >
+        {text}
+      </div>
+    </div>
+  );
+};
+
+const ShortDissolveEnvelope: React.FC<{
+  fadeInFrames?: number;
+  children: React.ReactNode;
+}> = ({ fadeInFrames = 0, children }) => {
+  const f = useCurrentFrame();
+  if (fadeInFrames <= 0) return <>{children}</>;
+  const op = interpolate(f, [0, fadeInFrames], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  return <AbsoluteFill style={{ opacity: op }}>{children}</AbsoluteFill>;
+};
+
+const MotivatedBlackDipOverlay: React.FC<{
+  durationFrames: number;
+  dipInFrames?: number;
+  dipOutFrames?: number;
+  flickerOutFrames?: number;
+}> = ({ durationFrames, dipInFrames = 0, dipOutFrames = 0, flickerOutFrames = 0 }) => {
+  const f = useCurrentFrame();
+  let blackOpacity = 0;
+  if (dipInFrames > 0 && f < dipInFrames) {
+    blackOpacity = Math.max(
+      blackOpacity,
+      interpolate(f, [0, dipInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+    );
+  }
+  if (dipOutFrames > 0 && f >= durationFrames - dipOutFrames) {
+    blackOpacity = Math.max(
+      blackOpacity,
+      interpolate(f, [durationFrames - dipOutFrames, durationFrames - 1], [0, 1], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      }),
+    );
+  }
+  if (flickerOutFrames > 0 && f >= durationFrames - flickerOutFrames) {
+    const rem = durationFrames - f;
+    blackOpacity = Math.max(blackOpacity, rem % 2 === 0 ? 0.92 : 0.12);
+  }
+  if (blackOpacity <= 0.005) return null;
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundColor: "#000000",
+        opacity: blackOpacity,
+        pointerEvents: "none",
+      }}
+    />
+  );
+};
+
 export const StickmanVideo: React.FC<VideoProps> = ({
   scenes,
   captionStyle,
   captionVariant,
+  captionBottomPct,
+  captionMaxWidthPx,
+  captionLeftPct,
   emphasisWords,
   engineMode = "scene_blocks",
   episodeStage,
+  cinematicVignette,
   bgm,
   fps,
   totalFrames,
@@ -126,6 +270,12 @@ export const StickmanVideo: React.FC<VideoProps> = ({
                   muted
                 />
               ) : null}
+              <MotivatedBlackDipOverlay
+                durationFrames={dur}
+                dipInFrames={scene.dipInFrames}
+                dipOutFrames={scene.dipOutFrames}
+                flickerOutFrames={scene.flickerOutFrames}
+              />
               {scene.audioPublicPath ? (
                 <Sequence from={AUDIO_OFFSET_FRAMES}>
                   <Audio src={staticFile(scene.audioPublicPath)} volume={0.92} />
@@ -150,17 +300,74 @@ export const StickmanVideo: React.FC<VideoProps> = ({
                   </Sequence>
                 );
               })}
-              <Sequence from={AUDIO_OFFSET_FRAMES}>
-                <CaptionOverlay
-                  words={scene.words}
-                  mode={captionStyle}
-                  isPortrait={isPortrait}
-                  skin={skinCfg.id}
-                  variantOverride={captionVariant}
-                  emphasisWords={emphasisWords}
-                  bottomOffset={effVariant === "clean_outline" ? "19%" : "11%"}
-                />
-              </Sequence>
+              {scene.titleCard ? (
+                <Sequence
+                  from={Math.max(0, Math.round(scene.titleCard.startSec * safeFps))}
+                  durationInFrames={Math.max(10, Math.round((scene.titleCard.endSec - scene.titleCard.startSec) * safeFps))}
+                >
+                  <TitleCardOverlay
+                    text={scene.titleCard.text}
+                    subtitle={scene.titleCard.subtitle}
+                    durationFrames={Math.max(10, Math.round((scene.titleCard.endSec - scene.titleCard.startSec) * safeFps))}
+                    topPct={scene.titleCard.topPct}
+                  />
+                </Sequence>
+              ) : null}
+              {scene.endStamp ? (
+                <Sequence
+                  from={Math.max(0, Math.round(scene.endStamp.startSec * safeFps))}
+                  durationInFrames={Math.max(10, Math.round((scene.endStamp.endSec - scene.endStamp.startSec) * safeFps))}
+                >
+                  <EndStampOverlay
+                    text={scene.endStamp.text}
+                    durationFrames={Math.max(10, Math.round((scene.endStamp.endSec - scene.endStamp.startSec) * safeFps))}
+                  />
+                </Sequence>
+              ) : null}
+              {scene.captionSegments && scene.captionSegments.length > 0 ? (
+                scene.captionSegments.map((seg, sIdx) => {
+                  const segStartF = AUDIO_OFFSET_FRAMES + Math.max(0, Math.round(seg.startSec * safeFps));
+                  const segDurF = Math.max(8, Math.round((seg.endSec - seg.startSec) * safeFps) + Math.round(safeFps * 0.35));
+                  const relWords = seg.words.map((w) => ({
+                    ...w,
+                    startSec: Math.max(0, w.startSec - seg.startSec),
+                    endSec: Math.max(0, w.endSec - seg.startSec),
+                    startMs: Math.max(0, Math.round((w.startSec - seg.startSec) * 1000)),
+                    endMs: Math.max(0, Math.round((w.endSec - seg.startSec) * 1000)),
+                  }));
+                  return (
+                    <Sequence key={`${scene.id}-cap-${sIdx}`} from={segStartF} durationInFrames={segDurF}>
+                      <CaptionOverlay
+                        words={relWords}
+                        mode={captionStyle}
+                        isPortrait={isPortrait}
+                        skin={skinCfg.id}
+                        variantOverride={captionVariant}
+                        emphasisWords={emphasisWords}
+                        speakerAccentColor={seg.accentColor}
+                        speakerBadge={seg.badge}
+                        bottomOffset={captionBottomPct !== undefined ? `${captionBottomPct}%` : effVariant === "clean_outline" ? "27.7%" : "10%"}
+                        maxWidthPx={captionMaxWidthPx}
+                        leftPct={captionLeftPct}
+                      />
+                    </Sequence>
+                  );
+                })
+              ) : (
+                <Sequence from={AUDIO_OFFSET_FRAMES}>
+                  <CaptionOverlay
+                    words={scene.words}
+                    mode={captionStyle}
+                    isPortrait={isPortrait}
+                    skin={skinCfg.id}
+                    variantOverride={captionVariant}
+                    emphasisWords={emphasisWords}
+                    bottomOffset={captionBottomPct !== undefined ? `${captionBottomPct}%` : effVariant === "clean_outline" ? "27.7%" : "11%"}
+                    maxWidthPx={captionMaxWidthPx}
+                    leftPct={captionLeftPct}
+                  />
+                </Sequence>
+              )}
             </Sequence>
           );
         })
@@ -210,7 +417,9 @@ export const StickmanVideo: React.FC<VideoProps> = ({
                     skin={skinCfg.id}
                     variantOverride={captionVariant}
                     emphasisWords={emphasisWords}
-                    bottomOffset={effVariant === "clean_outline" ? "19%" : "11%"}
+                    bottomOffset={captionBottomPct !== undefined ? `${captionBottomPct}%` : effVariant === "clean_outline" ? "27.7%" : "11%"}
+                    maxWidthPx={captionMaxWidthPx}
+                    leftPct={captionLeftPct}
                   />
                 </Sequence>
               </Sequence>
@@ -218,23 +427,41 @@ export const StickmanVideo: React.FC<VideoProps> = ({
           })}
         </>
       ) : (
-        timeline.map(({ scene, from }) => (
-          <Sequence
-            key={scene.id}
-            name={scene.id}
-            from={from}
-            durationInFrames={scene.durationInFrames}
-          >
-            <SceneView
-              scene={scene}
-              captionStyle={captionStyle}
-              captionVariant={captionVariant}
-              emphasisWords={emphasisWords}
-              skin={skinCfg.id}
-            />
-          </Sequence>
-        ))
+        timeline.map(({ scene, from }, idx) => {
+          const dissolveIn =
+            idx > 0 && scene.transitionIn === "fade"
+              ? Math.max(4, Math.min(10, scene.dissolveFrames ?? 7))
+              : 0;
+          const overlapStart = Math.max(0, from - dissolveIn);
+          return (
+            <Sequence
+              key={scene.id}
+              name={scene.id}
+              from={overlapStart}
+              durationInFrames={scene.durationInFrames + dissolveIn}
+            >
+              <ShortDissolveEnvelope fadeInFrames={dissolveIn}>
+                <SceneView
+                  scene={scene}
+                  captionStyle={captionStyle}
+                  captionVariant={captionVariant}
+                  emphasisWords={emphasisWords}
+                  skin={skinCfg.id}
+                />
+              </ShortDissolveEnvelope>
+            </Sequence>
+          );
+        })
       )}
+
+      {cinematicVignette ? (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: "radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,0.34) 100%)",
+          }}
+        />
+      ) : null}
 
       {/* Soft procedural background music across entire video with fade-in/out & speech/S1 auto-ducking */}
       {bgm ? (

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo } from "react";
-import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
+import { Bloom, DepthOfField, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, Effect } from "postprocessing";
 import * as THREE from "three";
 import type { PostFxConfig } from "../../types/scene";
@@ -41,21 +41,51 @@ class RadialBlurEffectImpl extends Effect {
 interface PostEffects3DProps {
   config?: PostFxConfig;
   radialBlurStrength?: number;
+  /**
+   * RULE.md #22 Motion Blur Guard:
+   * Set `allowRadialBlur={false}` (or pass a non-FPV `shotPreset`) to guarantee 0% radial/pan blur
+   * on pans, trucks, tilts, orbits, and push-ins. Only `fpv_hyper_flythrough` permits radial speed blur.
+   */
+  allowRadialBlur?: boolean;
+  shotPreset?: string;
+  vignetteDarkness?: number;
+  /** Pass #6 V1 Forensic Upgrade (GAP-0003, GAP-0021): Optical Bokeh DOF + Dynamic Rack Focus */
+  dofFocusDistance?: number;
+  dofFocusRange?: number;
+  dofBokehScale?: number;
 }
 
 /**
- * Deterministic WebGL post-processing layer (Bloom + Radial Speed Motion Blur + optional Vignette).
- * Uses multisampling={0} for rock-solid ANGLE/headless Chrome stability during Remotion renders.
+ * Deterministic WebGL post-processing layer (Bloom + Optical Bokeh DOF + guarded Radial Speed Blur + Vignette).
+ * Uses multisampling={0} for rock-solid ANGLE/headless Chrome stability on Intel UHD / Windows.
  */
 export const PostEffects3D: React.FC<PostEffects3DProps> = ({
   config,
   radialBlurStrength = 0,
+  allowRadialBlur,
+  shotPreset,
+  vignetteDarkness = 0.36,
+  dofFocusDistance,
+  dofFocusRange = 2.6,
+  dofBokehScale = 0,
 }) => {
   const radialEffect = useMemo(() => new RadialBlurEffectImpl(0), []);
 
+  // Enforce RULE.md #22: if shotPreset is provided, only fpv_hyper_flythrough may blur
+  const radialPermitted =
+    allowRadialBlur !== undefined
+      ? allowRadialBlur
+      : shotPreset !== undefined
+        ? shotPreset === "fpv_hyper_flythrough"
+        : true;
+
+  const effectiveRadial = radialPermitted
+    ? Math.max(0, Math.min(1.5, radialBlurStrength))
+    : 0;
+
   useLayoutEffect(() => {
-    radialEffect.setStrength(Math.max(0, Math.min(1.5, radialBlurStrength)));
-  }, [radialBlurStrength, radialEffect]);
+    radialEffect.setStrength(effectiveRadial);
+  }, [effectiveRadial, radialEffect]);
 
   useEffect(() => {
     return () => {
@@ -65,24 +95,33 @@ export const PostEffects3D: React.FC<PostEffects3DProps> = ({
 
   const useBloom = Boolean(config?.bloom);
   const useVignette = Boolean(config?.vignette);
-  const useRadial = radialBlurStrength > 0.005;
+  const useRadial = effectiveRadial > 0.005;
+  const useDof = dofFocusDistance !== undefined && dofBokehScale > 0.05;
 
-  if (!useBloom && !useVignette && !useRadial) {
+  if (!useBloom && !useVignette && !useRadial && !useDof) {
     return null;
   }
 
   return (
     <EffectComposer multisampling={0}>
       <>
+        {useDof && (
+          <DepthOfField
+            worldFocusDistance={dofFocusDistance}
+            worldFocusRange={dofFocusRange}
+            bokehScale={Math.min(4.5, dofBokehScale)}
+            height={360}
+          />
+        )}
         {useBloom && (
           <Bloom
             mipmapBlur
-            luminanceThreshold={config?.bloomThreshold ?? 0.85}
-            intensity={config?.bloomIntensity ?? 0.45}
+            luminanceThreshold={config?.bloomThreshold ?? 0.84}
+            intensity={config?.bloomIntensity ?? 0.42}
           />
         )}
         {useRadial && <primitive object={radialEffect} />}
-        {useVignette && <Vignette eskil={false} offset={0.28} darkness={0.42} />}
+        {useVignette && <Vignette eskil={false} offset={0.3} darkness={vignetteDarkness} />}
       </>
     </EffectComposer>
   );

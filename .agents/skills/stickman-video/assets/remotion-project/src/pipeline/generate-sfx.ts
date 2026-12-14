@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const SFX_SAMPLE_RATE = 44100;
@@ -2072,10 +2072,15 @@ export function ensureBuiltinSfx(projectRoot: string): string[] {
     "bgm_upbeat_playful.wav": makeBgmUpbeatPlayful,
   };
 
+  const workspaceRealSfxDir = resolve(projectRoot, "..", "..", "..", "..", "..", "assets", "sfx_real");
   const written: string[] = [];
   for (const [name, make] of Object.entries(generators)) {
     const filePath = join(sfxDir, name);
-    if (needsUpgrade || !existsSync(filePath)) {
+    const realOverride = join(workspaceRealSfxDir, name);
+    if (existsSync(realOverride)) {
+      copyFileSync(realOverride, filePath);
+      written.push(`${name} (real_foley)`);
+    } else if (needsUpgrade || !existsSync(filePath)) {
       writeFileSync(filePath, encodeMonoWav(make(), SFX_SAMPLE_RATE));
       written.push(name);
     }

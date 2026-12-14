@@ -15,14 +15,19 @@ __pycache__/
 .agents/skills/stickman-video/assets/remotion-project/src/generated/
 .agents/skills/stickman-video/assets/remotion-project/public/audio/
 .agents/skills/stickman-video/assets/remotion-project/public/shots/
-.agents/skills/stickman-video/assets/remotion-project/public/sfx/*.wav
-.agents/skills/stickman-video/assets/remotion-project/public/sfx/.sfx-version.json
+.agents/skills/stickman-video/assets/remotion-project/public/sfx/
+.agents/skills/stickman-video/assets/remotion-project/public/props_*.json
+.agents/skills/stickman-video/assets/remotion-project/public/scenes_silidi_upgrade_qa.json
 .agents/skills/stickman-video/assets/remotion-project/.claude/
 
-# Local Blender Cinema Episode Renders & Downloaded/Generated Assets
+# Local Blender Cinema Episode Renders, Scratch Analysis & Downloaded/Generated Assets
 /assets/
 /blender-cinema/
 /output/
+/analysis/
+/moriarty/
+/style-library/evidence/
+/scripts/prabowo_joget_blender/
 *.blend
 *.blend1
 

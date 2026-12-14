@@ -584,6 +584,15 @@ export type BuiltVisualCue = {
   highlight?: string;
 };
 
+export type BuiltCaptionSegment = {
+  speaker: string;
+  badge?: string;
+  accentColor?: string;
+  startSec: number;
+  endSec: number;
+  words: WordTimestamp[];
+};
+
 export type BuiltScene = {
   id: string;
   speaker: string;
@@ -614,9 +623,30 @@ export type BuiltScene = {
   shotVideoPath?: string;
   shotClips?: { publicPath: string; durationInFrames: number }[];
   hideHud?: boolean;
+  captionSegments?: BuiltCaptionSegment[];
+  titleCard?: {
+    text: string;
+    subtitle?: string;
+    startSec: number;
+    endSec: number;
+    topPct?: number;
+  };
+  endStamp?: {
+    text: string;
+    startSec: number;
+    endSec: number;
+  };
   particles3d?: Particle3DEmitter[];
   glbProps?: GlbProp[];
   postFx?: PostFxConfig;
+  /** P1 Upgrade: 30 Hz normalized Voice-RMS envelope (0..1) for discrete 1-3f mouth lip-sync */
+  voiceRms30Hz?: number[];
+  /** P1 Upgrade: optional short cross-dissolve duration in frames (5-9f, default 7f) */
+  dissolveFrames?: number;
+  /** Universal motivated transition overlays (dip-to-black / electrical flicker) for blender_shots */
+  dipInFrames?: number;
+  dipOutFrames?: number;
+  flickerOutFrames?: number;
 };
 
 export type VideoProps = {
@@ -628,9 +658,13 @@ export type VideoProps = {
   skin?: SkinId;
   captionStyle: "karaoke" | "sentence" | "none";
   captionVariant?: "box" | "clean_outline";
+  captionBottomPct?: number;
+  captionMaxWidthPx?: number;
+  captionLeftPct?: number;
   emphasisWords?: string[];
   engineMode?: "scene_blocks" | "continuous_3d" | "blender_shots";
   episodeStage?: string;
+  cinematicVignette?: boolean;
   bgm?: {
     publicPath: string;
     volume: number;

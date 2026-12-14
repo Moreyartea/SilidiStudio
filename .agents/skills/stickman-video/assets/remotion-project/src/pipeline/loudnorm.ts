@@ -11,10 +11,13 @@ interface LoudnormStats {
   target_offset?: string;
 }
 
-function analyzeLoudnorm(videoPath: string): LoudnormStats | null {
+function analyzeLoudnorm(videoPath: string, preFilter = ""): LoudnormStats | null {
+  const af = preFilter
+    ? `${preFilter},loudnorm=I=-14:TP=-1.8:LRA=3.0:print_format=json`
+    : "loudnorm=I=-14:TP=-1.8:LRA=3.0:print_format=json";
   const res = spawnSync(
     "ffmpeg",
-    ["-hide_banner", "-i", videoPath, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json", "-f", "null", "-"],
+    ["-hide_banner", "-i", videoPath, "-af", af, "-f", "null", "-"],
     { encoding: "utf8" },
   );
   const stderr = res.stderr ?? "";
@@ -27,21 +30,35 @@ function analyzeLoudnorm(videoPath: string): LoudnormStats | null {
   }
 }
 
-export function measureLoudnessLufs(videoPath: string): { integratedLufs: number | null; truePeak: number | null } {
+export function measureLoudnessLufs(videoPath: string): {
+  integratedLufs: number | null;
+  truePeak: number | null;
+  lra: number | null;
+} {
   const json = analyzeLoudnorm(videoPath);
   if (!json) {
-    return { integratedLufs: null, truePeak: null };
+    return { integratedLufs: null, truePeak: null, lra: null };
   }
   const lufs = Number.parseFloat(json.input_i ?? "");
   const tp = Number.parseFloat(json.input_tp ?? "");
+  const lra = Number.parseFloat(json.input_lra ?? "");
   return {
     integratedLufs: Number.isFinite(lufs) ? lufs : null,
     truePeak: Number.isFinite(tp) ? tp : null,
+    lra: Number.isFinite(lra) ? lra : null,
   };
 }
 
 export function normalizeVideoLoudness(inputPath: string): void {
-  const measured = analyzeLoudnorm(inputPath);
+  // RULE.md #04-#06: tight broadcast dynamics (-14.0 LUFS, TP <= -1.8 dBTP, LRA 1.6-3.5 LU)
+  const initial = analyzeLoudnorm(inputPath);
+  const initLra = Number.parseFloat(initial?.input_lra ?? "0");
+  // If raw mix LRA is wider than 3.4 LU, apply transparent broadcast leveling compressor before loudnorm
+  const preComp =
+    Number.isFinite(initLra) && initLra > 3.4
+      ? "highpass=f=75,acompressor=threshold=-20dB:ratio=3.2:attack=8:release=85:makeup=2dB"
+      : "";
+  const measured = preComp ? analyzeLoudnorm(inputPath, preComp) : initial;
   const canLinear =
     measured &&
     Number.isFinite(Number.parseFloat(measured.input_i ?? "")) &&
@@ -50,9 +67,10 @@ export function normalizeVideoLoudness(inputPath: string): void {
     Number.isFinite(Number.parseFloat(measured.input_thresh ?? "")) &&
     Number.isFinite(Number.parseFloat(measured.target_offset ?? ""));
 
-  const filter = canLinear
-    ? `loudnorm=I=-14:TP=-1.0:LRA=11:measured_I=${measured.input_i}:measured_TP=${measured.input_tp}:measured_LRA=${measured.input_lra}:measured_thresh=${measured.input_thresh}:offset=${measured.target_offset}:linear=true`
-    : "loudnorm=I=-14:TP=-1.0:LRA=11";
+  const lnFilter = canLinear
+    ? `loudnorm=I=-14:TP=-1.8:LRA=3.0:measured_I=${measured.input_i}:measured_TP=${measured.input_tp}:measured_LRA=${measured.input_lra}:measured_thresh=${measured.input_thresh}:offset=${measured.target_offset}:linear=true`
+    : "loudnorm=I=-14:TP=-1.8:LRA=3.0";
+  const filter = preComp ? `${preComp},${lnFilter}` : lnFilter;
 
   const tempOut = `${inputPath}.norm.mp4`;
   execFileSync(
@@ -79,7 +97,7 @@ export function normalizeVideoLoudness(inputPath: string): void {
   renameSync(tempOut, inputPath);
   const after = measureLoudnessLufs(inputPath);
   console.log(
-    `[loudnorm] Normalized ${basename(inputPath)} (${canLinear ? "2-pass linear" : "1-pass"}) -> I=${after.integratedLufs ?? "?"} LUFS, TP=${after.truePeak ?? "?"} dBTP`,
+    `[loudnorm] Normalized ${basename(inputPath)} (${canLinear ? "2-pass linear" : "1-pass"}${preComp ? "+comp" : ""}) -> I=${after.integratedLufs ?? "?"} LUFS, TP=${after.truePeak ?? "?"} dBTP, LRA=${after.lra ?? "?"} LU`,
   );
 }
 

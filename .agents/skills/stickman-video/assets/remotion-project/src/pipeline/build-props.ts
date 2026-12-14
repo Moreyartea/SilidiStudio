@@ -64,6 +64,37 @@ function findSceneAudioFile(
   return null;
 }
 
+function computeVoiceRms30Hz(wavAbsPath: string): number[] {
+  try {
+    const buf = readFileSync(wavAbsPath);
+    const dataIdx = buf.indexOf("data");
+    if (dataIdx < 0 || dataIdx + 8 >= buf.length) return [];
+    const sr = buf.length >= 28 ? buf.readUInt32LE(24) : 44100;
+    const channels = buf.length >= 24 ? buf.readUInt16LE(22) : 1;
+    const pcmStart = dataIdx + 8;
+    const bytesPerFrame = Math.max(2, channels * 2);
+    const totalSamples = Math.floor((buf.length - pcmStart) / bytesPerFrame);
+    const hop = Math.max(1, Math.round(sr / 30));
+    const rawRms: number[] = [];
+    let peak = 1e-4;
+    for (let s = 0; s < totalSamples; s += hop) {
+      const end = Math.min(totalSamples, s + hop);
+      let sumSq = 0;
+      for (let i = s; i < end; i++) {
+        const val = buf.readInt16LE(pcmStart + i * bytesPerFrame) / 32768;
+        sumSq += val * val;
+      }
+      const r = Math.sqrt(sumSq / Math.max(1, end - s));
+      rawRms.push(r);
+      if (r > peak) peak = r;
+    }
+    const normDiv = Math.max(0.08, peak * 0.85);
+    return rawRms.map((r) => Number(Math.min(1, r / normDiv).toFixed(2)));
+  } catch {
+    return [];
+  }
+}
+
 function resolveSfxPublicPath(projectRoot: string, sfxName: string): string | null {
   if (!sfxName || sfxName === "none") return null;
   const wavName = sfxName.endsWith(".wav") || sfxName.endsWith(".mp3") ? sfxName : `${sfxName}.wav`;
@@ -370,6 +401,7 @@ export function runBuildProps(options: {
       particles3d: resolvedParticles3d,
       glbProps: scene.glb_props,
       postFx: scene.post_fx,
+      voiceRms30Hz: resolvedPublicAudioAbs ? computeVoiceRms30Hz(resolvedPublicAudioAbs) : undefined,
     });
   }
 

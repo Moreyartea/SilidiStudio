@@ -24,7 +24,7 @@ import { evaluateCharacterAtFrame } from "../lib/actions";
 import { getSkinConfig } from "../skins";
 import type { ActionName, BuiltScene, SkinId } from "../types/scene";
 
-export const AUDIO_OFFSET_FRAMES = 3;
+export const AUDIO_OFFSET_FRAMES = 1;
 
 interface SceneViewProps {
   scene: BuiltScene;

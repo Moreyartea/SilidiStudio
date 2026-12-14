@@ -40,9 +40,20 @@ export const StickmanFace3D: React.FC<StickmanFace3DProps> = ({
   const isThinking =
     expression === "thinking" || activeAction === "think" || activeAction === "scribble_notebook";
 
-  // Deterministic eye blink every 3.1s
-  const blinkCycle = timeSec % 3.1;
-  const isBlinking = !isSurprised && blinkCycle > 2.97;
+  // Deterministic pseudo-random 2-frame eye blink (2.4s - 4.2s irregular interval, verified 4/4)
+  const f30 = Math.floor(timeSec * 30);
+  let blinkCursor = 54;
+  let isBlinking = false;
+  if (!isSurprised) {
+    for (let iter = 0; iter < 150 && blinkCursor <= f30 + 3; iter++) {
+      if (f30 >= blinkCursor && f30 < blinkCursor + 2) {
+        isBlinking = true;
+        break;
+      }
+      const h = Math.sin((iter + 1) * 91.7 + 17.3) * 43758.5453;
+      blinkCursor += Math.round(72 + (h - Math.floor(h)) * 54);
+    }
+  }
 
   const resolvedMouth: MouthStyle =
     mouthStyle !== "auto"

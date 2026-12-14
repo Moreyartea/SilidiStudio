@@ -16,7 +16,10 @@ interface CaptionOverlayProps {
   isPortrait: boolean;
   skin?: SkinId;
   bottomOffset?: string;
+  maxWidthPx?: number;
+  leftPct?: number;
   speakerAccentColor?: string;
+  speakerBadge?: string;
   variantOverride?: "box" | "clean_outline";
   emphasisWords?: string[];
 }
@@ -32,8 +35,16 @@ function chunkTokensByMaxWords<T extends { text: string; fromMs: number; toMs: n
       out.push(page);
       continue;
     }
+    const localChunks: T[][] = [];
     for (let i = 0; i < page.tokens.length; i += maxWords) {
-      const slice = page.tokens.slice(i, i + maxWords);
+      localChunks.push(page.tokens.slice(i, i + maxWords));
+    }
+    // Prevent lonely 1-word orphan on final chunk
+    if (localChunks.length >= 2 && localChunks[localChunks.length - 1].length === 1) {
+      const lastTok = localChunks.pop()![0];
+      localChunks[localChunks.length - 1].push(lastTok);
+    }
+    for (const slice of localChunks) {
       const startMs = slice[0]?.fromMs ?? page.startMs;
       const endMs = slice[slice.length - 1]?.toMs ?? startMs + 250;
       out.push({
@@ -59,6 +70,7 @@ const CaptionToken: React.FC<{
   displayVariant: "box" | "clean_outline";
   speakerAccentColor?: string;
   emphasisSet: Set<string>;
+  resScale: number;
 }> = ({
   text,
   fromMs,
@@ -71,6 +83,7 @@ const CaptionToken: React.FC<{
   displayVariant,
   speakerAccentColor,
   emphasisSet,
+  resScale,
 }) => {
   const isActive = mode === "karaoke" && currentMs >= fromMs && currentMs <= toMs;
   const isSpoken = mode === "karaoke" && currentMs > toMs;
@@ -80,7 +93,7 @@ const CaptionToken: React.FC<{
     ? spring({
         frame: activeFrame,
         fps,
-        config: { damping: 12, stiffness: 280, mass: 0.42 },
+        config: { damping: 18, stiffness: 360, mass: 0.35 },
       })
     : 0;
   const cleanWord = text.trim();
@@ -88,9 +101,12 @@ const CaptionToken: React.FC<{
   const isEmphasized = emphasisSet.has(bare);
 
   if (displayVariant === "clean_outline") {
-    const fontSize = isPortrait ? 58 : 50;
-    const strokePx = capCfg.strokeWidthPx ?? (isPortrait ? 11 : 9);
-    const scale = isActive ? 1 + pop * 0.14 : 1;
+    // Pass #6 V1 Forensic Upgrade: instant 1-2f micro-pop settle (1.045 -> 1.00, zero rubbery spring lag!)
+    const fontSize = Math.round((isPortrait ? 66 : 54) * resScale);
+    const strokePx = Math.max(3, Math.round((capCfg.strokeWidthPx ?? (isPortrait ? 8 : 7)) * resScale));
+    const microPop = isActive ? (activeFrame === 0 ? 1.048 : activeFrame === 1 ? 1.02 : 1.0) : 1.0;
+    const shadowY = Math.max(1, Math.round(3 * resScale));
+    const shadowBlur = Math.max(4, Math.round(12 * resScale));
     const color = isActive
       ? isEmphasized
         ? "#facc15"
@@ -106,14 +122,14 @@ const CaptionToken: React.FC<{
           fontFamily: capCfg.fontFamily ?? montserratFont,
           fontSize,
           fontWeight: 900,
-          letterSpacing: capCfg.letterSpacing,
+          letterSpacing: capCfg.letterSpacing ?? "-0.02em",
           textTransform: capCfg.textTransform ?? "none",
           color,
-          margin: "0 4px",
-          WebkitTextStroke: `${strokePx}px #000000`,
+          margin: `0 ${Math.max(2, Math.round(4 * resScale))}px`,
+          WebkitTextStroke: `${strokePx}px #140e1c`,
           paintOrder: "stroke fill",
-          textShadow: "0 5px 0 #000000, 0 8px 18px rgba(0, 0, 0, 0.72)",
-          transform: `scale(${scale.toFixed(3)}) translateY(${isActive ? (-2 * pop).toFixed(1) : "0"}px)`,
+          textShadow: `0 ${shadowY}px 0 #140e1c, 0 ${shadowY * 2}px ${shadowBlur}px rgba(10, 6, 18, 0.72)`,
+          transform: `scale(${microPop.toFixed(3)})`,
         }}
       >
         {cleanWord}
@@ -167,12 +183,16 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
   isPortrait,
   skin = "lidi",
   bottomOffset,
+  maxWidthPx,
+  leftPct,
   speakerAccentColor,
+  speakerBadge,
   variantOverride,
   emphasisWords = [],
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width } = useVideoConfig();
+  const resScale = isPortrait ? Math.max(0.4, width / 1080) : Math.max(0.4, width / 1920);
   const currentMs = (frame / fps) * 1000;
   const capCfg = getSkinConfig(skin).caption;
   const displayVariant = variantOverride ?? capCfg.displayVariant ?? "box";
@@ -223,15 +243,38 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
     <div
       style={{
         position: "absolute",
-        left: "50%",
-        bottom: isPortrait ? (bottomOffset ?? (displayVariant === "clean_outline" ? "20%" : "20%")) : 54,
+        left: leftPct !== undefined ? `${leftPct}%` : "50%",
+        // 4/4 Pixel-Locked RULE.md #11: bottom 27.7% (Y_center ≈ 70.5%, safe above Shorts UI & below faces)
+        bottom: isPortrait ? (bottomOffset ?? (displayVariant === "clean_outline" ? "27.7%" : "20%")) : 54,
         transform: "translateX(-50%)",
-        width: isPortrait ? "92%" : "80%",
+        width: maxWidthPx ? `${maxWidthPx}px` : (isPortrait ? "92%" : "80%"),
         display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
         justifyContent: "center",
+        gap: isPortrait ? 8 : 6,
         pointerEvents: "none",
       }}
     >
+      {speakerBadge ? (
+        <div
+          style={{
+            fontFamily: capCfg.fontFamily ?? montserratFont,
+            fontSize: isPortrait ? 20 : 18,
+            fontWeight: 900,
+            letterSpacing: "0.14em",
+            textTransform: "uppercase",
+            color: speakerAccentColor ?? "#f8fafc",
+            backgroundColor: "rgba(9, 13, 22, 0.82)",
+            border: `2px solid ${speakerAccentColor ?? "rgba(248,250,252,0.45)"}`,
+            borderRadius: 999,
+            padding: "4px 16px",
+            boxShadow: "0 4px 14px rgba(0,0,0,0.65)",
+          }}
+        >
+          {speakerBadge}
+        </div>
+      ) : null}
       <div
         style={
           displayVariant === "clean_outline"
@@ -274,6 +317,7 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
             displayVariant={displayVariant}
             speakerAccentColor={speakerAccentColor}
             emphasisSet={emphasisSet}
+            resScale={resScale}
           />
         ))}
       </div>
